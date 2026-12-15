@@ -33,6 +33,12 @@ if [ "$before" = "$after" ]; then
 fi
 
 echo "Updating ownroot: $before -> $after"
-docker compose up -d --build
+# Build first: if it fails, go back to the version that was running.
+if ! docker compose build; then
+    echo "The new version failed to build. Going back to $before; ownroot keeps running." >&2
+    git -c advice.detachedHead=false checkout --quiet "$before"
+    exit 1
+fi
+docker compose up -d
 docker image prune -f >/dev/null 2>&1 || true
 echo "Done. ownroot $after is running."
