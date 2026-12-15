@@ -12,15 +12,15 @@ const links = [
   { to: '/rules', label: 'Rules', icon: 'rules' },
 ] as const
 
-// New release banner. Hidden per version once dismissed (stored in this browser only).
-const DISMISS_KEY = 'ownroot-dismissed-update'
+// New release banner. Closing it hides it until the next page load: it comes back until the update is done.
 const update = ref<UpdateStatus | null>(null)
-const dismissed = ref('')
+const dismissed = ref(false)
 const showSteps = ref(false)
 const copiedCommand = ref(false)
 
 onMounted(async () => {
-  dismissed.value = localStorage.getItem(DISMISS_KEY) ?? ''
+  // Older versions hid the banner for good per version: forget that choice.
+  localStorage.removeItem('ownroot-dismissed-update')
   try {
     update.value = await api<UpdateStatus>('/api/update')
   }
@@ -29,12 +29,10 @@ onMounted(async () => {
   }
 })
 
-const banner = computed(() => update.value?.available && update.value.latest && dismissed.value !== update.value.latest.version ? update.value : null)
+const banner = computed(() => update.value?.available && update.value.latest && !dismissed.value ? update.value : null)
 
 function dismissUpdate() {
-  if (!banner.value?.latest) return
-  localStorage.setItem(DISMISS_KEY, banner.value.latest.version)
-  dismissed.value = banner.value.latest.version
+  dismissed.value = true
 }
 
 async function copyCommand() {
@@ -100,7 +98,7 @@ async function signOut() {
             <button type="button" class="button button-primary min-h-9 text-sm" :aria-expanded="showSteps" @click="showSteps = !showSteps">
               How to update
             </button>
-            <button type="button" class="icon-button" aria-label="Hide until the next version" @click="dismissUpdate">
+            <button type="button" class="icon-button" aria-label="Hide for now" @click="dismissUpdate">
               <AppIcon name="plus" class="size-5 rotate-45" />
             </button>
           </div>
