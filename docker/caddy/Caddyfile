@@ -1,5 +1,14 @@
 # No `log` directive on purpose: Caddy keeps no access log, so neither
 # device addresses nor request times are written anywhere.
+# Proxy errors (app restarting, unreachable) would still log the whole
+# request: client address and URI, that is the device token and the DNS
+# question. They are dropped; Caddy's own messages (certificates) stay.
+{
+	log default {
+		exclude http.log.error
+	}
+}
+
 {$NUXT_DOMAIN} {
 	encode zstd gzip
 	reverse_proxy app:3000
