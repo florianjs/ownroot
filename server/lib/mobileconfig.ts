@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 /**
  * Apple configuration profile that turns on encrypted DNS (DoH) system-wide
  * on iOS, iPadOS and macOS. Installed from Settings after download.
+ * PayloadScope System: without it, macOS 26.1 and later refuse the profile
+ * ("The VPN Service payload could not be installed"). iOS ignores the key.
  */
 
 const escapeXml = (value: string): string =>
@@ -52,6 +54,8 @@ export function buildMobileConfig(options: { deviceId: string, deviceName: strin
   <string>dev.ownroot.dns.${options.deviceId}</string>
   <key>PayloadRemovalDisallowed</key>
   <false/>
+  <key>PayloadScope</key>
+  <string>System</string>
   <key>PayloadType</key>
   <string>Configuration</string>
   <key>PayloadUUID</key>

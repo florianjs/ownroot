@@ -11,6 +11,10 @@ describe('buildMobileConfig', () => {
     expect(profile).toContain('<string>https://dns.example.com/tok/dns-query</string>')
   })
 
+  it('installs system-wide, as macOS 26.1 and later require', () => {
+    expect(buildMobileConfig(options)).toMatch(/<key>PayloadScope<\/key>\s*<string>System<\/string>/)
+  })
+
   it('escapes the device name', () => {
     expect(buildMobileConfig(options)).toContain('ownroot (Tom &amp; Jerry &lt;3)')
   })

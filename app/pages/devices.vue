@@ -40,7 +40,7 @@ const guides = computed<Guide[]>(() => {
       steps: [
         'Click Apple profile next to the device: the file goes to Downloads.',
         'Double-click the file. macOS says the profile is waiting for review.',
-        'Open System Settings › General › Device Management (on macOS 13 and 14: Privacy & Security › Profiles).',
+        'Open System Settings › General and click Device Management, the last item of the list (on macOS 13 and 14: Privacy & Security › Profiles). You can also type “profile” (in your Mac’s language) in the Settings search box.',
         'Double-click the ownroot profile, click Install, then confirm with your password.',
         'Delete the downloaded file afterwards: it contains the device’s secret address.',
       ],
