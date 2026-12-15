@@ -25,6 +25,7 @@ export interface Overview {
   domain: string
   resolver: { reachable: true, summary: ResolverSummary } | { reachable: false }
   counts: { devices: number, blocked: number, records: number }
+  dot: DotStatus
 }
 
 export interface DeviceView {
@@ -33,6 +34,8 @@ export interface DeviceView {
   createdAt: string
   /** Null until a domain is configured (LAN mode has no HTTPS endpoint). */
   dohUrl: string | null
+  /** Hostname for Android's private DNS (DNS over TLS). Null while DoT is not set up. */
+  dotHost: string | null
 }
 
 export interface LocalRecordView {
@@ -162,4 +165,23 @@ export interface GithubAppForm {
 export interface SetupFinish {
   /** Where the browser goes next: the dashboard, or GitHub to connect the admin account. */
   redirect: string
+}
+
+/** Open DoH endpoint for anyone (public mode only). Counters are since the app started. */
+export interface PublicResolverView {
+  /** False in LAN mode or without a domain: the option cannot be turned on. */
+  available: boolean
+  open: boolean
+  /** https://<domain>/dns-query, or null without a domain. */
+  url: string | null
+  sinceStart: { answered: number, refused: number, limited: number }
+}
+
+/** DNS over TLS (Android private DNS). Off without a DNS API token. */
+export interface DotStatus {
+  state: 'off' | 'starting' | 'ready' | 'error'
+  /** Why it failed, in words the dashboard can show. */
+  message: string | null
+  /** Certificate expiry, ISO date. */
+  expiresAt: string | null
 }

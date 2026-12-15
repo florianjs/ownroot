@@ -52,6 +52,58 @@ function skipName(message: Uint8Array, start: number): number | null {
   return null
 }
 
+export interface Question {
+  /** Lowercase, without the trailing dot ('' for the root). */
+  name: string
+  type: number
+  /** Offset just after the question (name, type, class). */
+  end: number
+}
+
+/** Reads the first question of a query. Null when malformed or compressed (queries never are). */
+export function readQuestion(message: Uint8Array): Question | null {
+  if (message.length < DNS_HEADER_LENGTH) return null
+  const labels: string[] = []
+  let offset = DNS_HEADER_LENGTH
+  while (offset < message.length) {
+    const length = message[offset]!
+    if (length === 0) {
+      if (offset + 5 > message.length) return null
+      const type = (message[offset + 1]! << 8) | message[offset + 2]!
+      return { name: labels.join('.').toLowerCase(), type, end: offset + 5 }
+    }
+    if ((length & 0xc0) !== 0 || offset + 1 + length > message.length) return null
+    labels.push(Buffer.from(message.subarray(offset + 1, offset + 1 + length)).toString('latin1'))
+    offset += 1 + length
+  }
+  return null
+}
+
+/** Number of questions in the message header. */
+export function questionCount(message: Uint8Array): number {
+  return message.length < DNS_HEADER_LENGTH ? 0 : (message[4]! << 8) | message[5]!
+}
+
+export const RCODE_SERVFAIL = 2
+export const RCODE_REFUSED = 5
+
+/**
+ * An error answer to the query (REFUSED, SERVFAIL): same ID and question,
+ * no records. Null when the question cannot be read.
+ */
+export function errorAnswer(query: Uint8Array, rcode: number): Uint8Array | null {
+  const question = readQuestion(query)
+  if (!question) return null
+  const answer = Uint8Array.from(query.subarray(0, question.end))
+  // QR=1, opcode and RD kept from the query; RA=1, RCODE as given.
+  answer[2] = 0x80 | (query[2]! & 0x79)
+  answer[3] = 0x80 | (rcode & 0x0f)
+  answer.set([0, 1, 0, 0, 0, 0, 0, 0], 4)
+  return answer
+}
+
+export const refusedAnswer = (query: Uint8Array): Uint8Array | null => errorAnswer(query, RCODE_REFUSED)
+
 /**
  * Smallest TTL across the answer and authority sections, in seconds.
  * Used for `Cache-Control: max-age` as RFC 8484 §5.1 recommends.

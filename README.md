@@ -22,7 +22,7 @@ A public resolver (1.1.1.1, 8.8.8.8, 9.9.9.9) is a third party that sees every n
 - **Ad and tracker blocking.** Pick public lists (HaGeZi, OISD, StevenBlack, AdGuard) or add your own; they update every day. An allowlist fixes what a list breaks.
 - **Stats without logs.** Charts of queries, cache hits, lookup time and failures over 30 days, from counters only.
 - **Your sign-in.** A setup wizard on first start: admin password, GitHub, or both.
-- **Private by design.** Only your devices can use it. Port 53 is never open to the internet.
+- **Private by design.** Only your devices can use it, unless you open it on purpose (see below). Port 53 is never open to the internet.
 
 ## Screenshots
 
@@ -99,10 +99,39 @@ docker compose up -d --build
 | --- | --- |
 | iPhone, iPad, Mac | Download the Apple profile from the Devices page, install it from Settings. System-wide. |
 | Windows 11 | DNS over HTTPS set to manual, with the server IP and the device address as template. |
-| Android | Private DNS needs DNS over TLS (see roadmap). System-wide with the Intra app (custom DoH server), or a browser. |
+| Android | Private DNS setting with the device's own hostname, once DNS over TLS is set up (below). Otherwise the Intra app (custom DoH server), or a browser. |
 | Chrome, Edge, Brave, Firefox | Secure DNS setting, custom provider, paste the device address. That browser only. |
 
 The Devices page has step-by-step guides for each one.
+
+## DNS over TLS for Android (optional)
+
+Android's Private DNS setting speaks DNS over TLS (port 853) and takes a hostname, not an address.
+ownroot gives each device its own hostname, `<secret label>.<your domain>`, shown next to the device.
+
+It needs a certificate for every name under your domain, which Let's Encrypt only gives through DNS:
+
+1. At your DNS host, add a wildcard record `*.<your domain>` pointing at the server, like the domain itself (Cloudflare: DNS only, grey cloud).
+2. Create a Cloudflare API token with **Zone › DNS › Edit** on that zone, and put it in `.env` as `NUXT_DOT_CLOUDFLARE_TOKEN`.
+3. Run `docker compose up -d`. The app gets the certificate (about a minute), renews it on its own, and port 853 starts answering.
+
+Only Cloudflare is supported for now. Without the token, nothing changes and port 853 stays silent.
+
+The label is a secret separate from the DNS over HTTPS address, and it is weaker: the phone sends the
+hostname unencrypted when it connects (TLS server name) and looks it up through the DNS of the network it is on.
+Someone who sees it can use your resolver as that device, nothing more. Removing the device cuts it off, open connections included.
+
+## Public resolver (optional)
+
+Off by default. On the Devices page, **Open to everyone** adds a second address,
+`https://<your domain>/dns-query`, that anyone can use for DNS over HTTPS, without a device secret.
+Device addresses keep working as before. With DNS over TLS set up, the bare domain also answers on port 853.
+
+- Each client address gets 20 queries a second (bursts of 100). Addresses are kept in memory for that and nothing else: never written, logged or shown.
+- `ANY` queries and zone transfers are refused, and so are the names of your local records: strangers do not learn your home network.
+- Blocklists and blocked domains apply to public queries too.
+- Plain DNS on port 53 stays closed: an open UDP resolver is a tool for DDoS amplification.
+- You become a DNS provider for whoever uses it (see below). Close it from the same page at any time.
 
 ## What it does not do
 
@@ -173,8 +202,7 @@ npm run check   # all three
 ## Roadmap
 
 - Several resolvers on one dashboard, rules kept in sync, automatic failover
-- Open public resolver mode (DoH and DoT, port 53 stays closed)
-- DNS over TLS, for Android private DNS
+- DNS over TLS with other DNS hosts than Cloudflare
 - Desktop app wrapping the dashboard, for people who run several resolvers
 - Cloudflare: a Worker cannot run a recursive resolver, and one that forwards to 1.1.1.1 is not your own resolver. A container-based deployment is being looked at.
 

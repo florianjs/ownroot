@@ -62,12 +62,18 @@ These are the product. A change that weakens one needs an explicit decision from
 2. **Every value sent to Unbound goes through `server/lib/validation.ts`.** Commands are text lines on a
    control socket: unvalidated input is command injection. Add a test for each new input.
 3. **Port 53 is never published in public mode**, and Unbound only answers private address ranges.
+   The optional open resolver (`server/routes/dns-query.ts`, off by default) is DoH only, rate limited
+   per client address in memory, and never answers local record names.
 4. **The dashboard makes no third-party request.** Fonts and assets are bundled; no CDN, no analytics.
    Exceptions: GitHub sign-in (the browser goes to github.com when the admin clicks, the server calls GitHub
    to finish that sign-in) and the new-release check (the server, never the browser, reads the latest GitHub
-   release twice a day; `NUXT_UPDATE_CHECK=false` turns it off). Nothing else, and never from the browser on page load.
+   release twice a day; `NUXT_UPDATE_CHECK=false` turns it off), and DNS over TLS when `NUXT_DOT_CLOUDFLARE_TOKEN`
+   is set (the server talks to Let's Encrypt and the Cloudflare DNS API for its wildcard certificate).
+   Nothing else, and never from the browser on page load.
 5. **Unbound stays the resolver.** Do not implement DNS recursion or DNSSEC validation in app code.
 6. **Device tokens are secrets.** Compare with `findBySecret` / `safeEqual` (constant time); never log them.
+   The open resolver is the only DNS endpoint without a token; it must stay off until the admin turns it on.
+   DoT labels (`Device.dotLabel`) are secrets too, separate from DoH tokens, checked with `findBySecret` on every query.
 7. **Unbound and the app share uid/gid 1000** so the app can use the control socket. Keep both Dockerfiles in sync.
 
 ## Conventions

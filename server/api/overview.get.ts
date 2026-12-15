@@ -7,6 +7,7 @@ export default defineEventHandler(async (): Promise<Overview> => {
     mode: useMode(),
     domain: useRuntimeConfig().domain,
     counts: { devices: state.devices.length, blocked: state.blocked.length, records: state.records.length },
+    dot: { ...dotStatus },
   }
   try {
     const summary = summarize(parseStats(await runControl('stats_noreset')))

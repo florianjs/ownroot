@@ -4,18 +4,19 @@ import type { DeviceView } from '#shared/types/api'
 const props = defineProps<{ device: DeviceView }>()
 defineEmits<{ remove: [] }>()
 const visible = ref(false)
-const copied = ref(false)
+const copied = ref<'url' | 'host' | null>(null)
 const manualCopy = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
-async function copyUrl() {
-  if (!props.device.dohUrl) return
+async function copy(which: 'url' | 'host') {
+  const text = which === 'url' ? props.device.dohUrl : props.device.dotHost
+  if (!text) return
   try {
-    await navigator.clipboard.writeText(props.device.dohUrl)
+    await navigator.clipboard.writeText(text)
     manualCopy.value = false
-    copied.value = true
+    copied.value = which
     clearTimeout(timer)
-    timer = setTimeout(() => (copied.value = false), 2500)
+    timer = setTimeout(() => (copied.value = null), 2500)
   }
   catch {
     visible.value = true
@@ -38,9 +39,9 @@ onBeforeUnmount(() => clearTimeout(timer))
     </div>
 
     <div v-if="device.dohUrl" class="flex flex-wrap items-center gap-1 max-md:order-2 max-md:w-full">
-      <button class="button button-quiet max-sm:px-3" type="button" aria-live="polite" @click="copyUrl">
-        <AppIcon :name="copied ? 'check' : 'copy'" />
-        <span v-if="copied">Copied</span>
+      <button class="button button-quiet max-sm:px-3" type="button" aria-live="polite" @click="copy('url')">
+        <AppIcon :name="copied === 'url' ? 'check' : 'copy'" />
+        <span v-if="copied === 'url'">Copied</span>
         <span v-else>Copy<span class="max-sm:sr-only"> address</span></span>
       </button>
       <button
@@ -65,7 +66,23 @@ onBeforeUnmount(() => clearTimeout(timer))
       <p v-if="manualCopy" role="status" class="mb-2 text-sm text-slate">
         Clipboard unavailable. Select the address below and copy it manually.
       </p>
+      <p v-if="device.dotHost" class="mb-1.5 text-sm text-slate">
+        DNS over HTTPS address (browsers, Windows, Apple profile)
+      </p>
       <code class="block rounded-xl bg-paper p-3 text-sm break-all select-all">{{ device.dohUrl }}</code>
+      <template v-if="device.dotHost">
+        <div class="mt-4 mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm text-slate">
+            Android private DNS hostname (DNS over TLS)
+          </p>
+          <button class="button button-quiet max-sm:px-3" type="button" aria-live="polite" @click="copy('host')">
+            <AppIcon :name="copied === 'host' ? 'check' : 'copy'" />
+            <span v-if="copied === 'host'">Copied</span>
+            <span v-else>Copy hostname</span>
+          </button>
+        </div>
+        <code class="block rounded-xl bg-paper p-3 text-sm break-all select-all">{{ device.dotHost }}</code>
+      </template>
     </div>
   </li>
 </template>

@@ -1,7 +1,12 @@
 # Public mode: a VPS with a domain name. Caddy gets the TLS certificate
 # and serves both the dashboard and each device's DNS over HTTPS address.
-# Port 53 is never published.
+# Port 53 is never published. Port 853 (DNS over TLS) answers only device
+# hostnames, and the bare domain when the public resolver is open.
 services:
+  app:
+    ports:
+      - "853:8853/tcp"
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

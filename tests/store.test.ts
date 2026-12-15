@@ -86,6 +86,7 @@ describe('Store', () => {
     const state = await new Store(filePath).read()
     expect(state.subscriptions).toEqual([])
     expect(state.allowed).toEqual([])
+    expect(state.openResolver).toBe(false)
     expect(state.blocked).toEqual(['a.test'])
   })
 
@@ -116,5 +117,25 @@ describe('Store', () => {
     expect((await new Store(filePath).read()).allowed).toEqual(['cdn.example.com'])
     expect(await store.removeAllowed('cdn.example.com')).toBe(true)
     expect(await store.removeAllowed('cdn.example.com')).toBe(false)
+  })
+
+  it('keeps the public resolver closed until turned on', async () => {
+    const store = new Store(filePath)
+    expect((await store.read()).openResolver).toBe(false)
+    await store.setOpenResolver(true)
+    expect((await new Store(filePath).read()).openResolver).toBe(true)
+  })
+
+  it('gives each device a DNS over TLS label, and backfills older devices once', async () => {
+    const device = await new Store(filePath).addDevice('Phone')
+    expect(device.dotLabel).toMatch(/^[a-z2-7]{26}$/)
+
+    await writeFile(filePath, JSON.stringify({ version: 1, devices: [{ id: 'a', name: 'Old', token: 't', createdAt: '2026-01-01' }] }))
+    const store = new Store(filePath)
+    const [first, second] = await Promise.all([store.read(), store.read()])
+    expect(first).toBe(second)
+    const label = first.devices[0]!.dotLabel
+    expect(label).toMatch(/^[a-z2-7]{26}$/)
+    expect((await new Store(filePath).read()).devices[0]!.dotLabel).toBe(label)
   })
 })

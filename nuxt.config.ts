@@ -29,6 +29,14 @@ export default defineNuxtConfig({
     unboundPort: 53,
     controlSocket: '/run/ownroot/control.sock',
     dataDir: './.data',
+    /** DNS over TLS (port 853): Cloudflare API token (Zone.DNS:Edit) for the wildcard certificate. Empty = off. */
+    dotCloudflareToken: '',
+    /** Optional contact address for the Let's Encrypt account. */
+    dotAcmeEmail: '',
+    /** Use Let's Encrypt's staging server (untrusted certificates, for tests). */
+    dotAcmeStaging: false,
+    /** Port the DoT server listens on inside the container (published as 853). */
+    dotPort: 8853,
   },
 
   app: {

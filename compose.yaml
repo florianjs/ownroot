@@ -30,6 +30,10 @@ services:
       NUXT_UPDATE_CHECK: ${NUXT_UPDATE_CHECK:-true}
       # Command the update banner shows (install.sh writes the real path).
       NUXT_UPDATE_COMMAND: ${NUXT_UPDATE_COMMAND:-cd ownroot && scripts/update.sh}
+      # DNS over TLS for Android (public mode): Cloudflare API token for the wildcard certificate. Empty = off.
+      NUXT_DOT_CLOUDFLARE_TOKEN: ${NUXT_DOT_CLOUDFLARE_TOKEN:-}
+      NUXT_DOT_ACME_EMAIL: ${NUXT_DOT_ACME_EMAIL:-}
+      NUXT_DOT_ACME_STAGING: ${NUXT_DOT_ACME_STAGING:-false}
       NUXT_UNBOUND_HOST: unbound
       NUXT_UNBOUND_PORT: "53"
       NUXT_CONTROL_SOCKET: /run/ownroot/control.sock

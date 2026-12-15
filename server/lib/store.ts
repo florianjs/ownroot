@@ -2,12 +2,15 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { RecordType } from './validation'
+import { createDotLabel } from './dot'
 
 export interface Device {
   id: string
   name: string
   /** Secret path segment of this device's DoH URL. */
   token: string
+  /** Secret first label of this device's DNS over TLS hostname (see `dot.ts`). */
+  dotLabel: string
   createdAt: string
 }
 
@@ -48,44 +51,63 @@ export interface State {
   subscriptions: Subscription[]
   /** Domains that subscribed lists must not block. Manual blocks still apply. */
   allowed: string[]
+  /** Open DoH endpoint at /dns-query, for anyone, without a device token. Off by default. */
+  openResolver: boolean
 }
 
 export class ConflictError extends Error {}
 
-const emptyState = (): State => ({ version: 1, devices: [], blocked: [], records: [], subscriptions: [], allowed: [] })
+const emptyState = (): State => ({ version: 1, devices: [], blocked: [], records: [], subscriptions: [], allowed: [], openResolver: false })
 
 /**
  * Small JSON file store. The whole state fits in memory (a handful of
  * devices and rules); writes are serialized and atomic (temp file + rename).
  */
 export class Store {
-  private state: State | null = null
+  private loading: Promise<State> | null = null
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly filePath: string) {}
 
-  async read(): Promise<State> {
-    if (this.state) return this.state
+  read(): Promise<State> {
+    // One load shared by concurrent first callers, so a backfill runs once.
+    this.loading ??= this.load().catch((error: unknown) => {
+      this.loading = null
+      throw error
+    })
+    return this.loading
+  }
+
+  private async load(): Promise<State> {
+    let state: State
     try {
       const saved = JSON.parse(await readFile(this.filePath, 'utf8')) as Partial<State>
       // Files written before a field existed get its empty default.
-      this.state = { ...emptyState(), ...saved }
+      state = { ...emptyState(), ...saved }
     }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      this.state = emptyState()
+      return emptyState()
     }
-    return this.state
+    // Devices added before DNS over TLS get their label once, saved right away so it never changes.
+    const unlabeled = state.devices.filter(device => !device.dotLabel)
+    for (const device of unlabeled) device.dotLabel = createDotLabel()
+    if (unlabeled.length > 0) await this.save(state)
+    return state
+  }
+
+  private async save(state: State): Promise<void> {
+    await mkdir(dirname(this.filePath), { recursive: true })
+    const temporary = `${this.filePath}.tmp`
+    await writeFile(temporary, JSON.stringify(state, null, 2), { mode: 0o600 })
+    await rename(temporary, this.filePath)
   }
 
   private mutate<T>(change: (state: State) => T): Promise<T> {
     const run = this.queue.then(async () => {
       const state = await this.read()
       const result = change(state)
-      await mkdir(dirname(this.filePath), { recursive: true })
-      const temporary = `${this.filePath}.tmp`
-      await writeFile(temporary, JSON.stringify(state, null, 2), { mode: 0o600 })
-      await rename(temporary, this.filePath)
+      await this.save(state)
       return result
     })
     this.queue = run.catch(() => undefined)
@@ -99,6 +121,7 @@ export class Store {
         id: randomUUID(),
         name,
         token: randomBytes(24).toString('base64url'),
+        dotLabel: createDotLabel(),
         createdAt: new Date().toISOString(),
       }
       state.devices.push(device)
@@ -110,6 +133,12 @@ export class Store {
     return this.mutate((state) => {
       const index = state.devices.findIndex(device => device.id === id)
       return index === -1 ? null : state.devices.splice(index, 1)[0]!
+    })
+  }
+
+  setOpenResolver(open: boolean): Promise<void> {
+    return this.mutate((state) => {
+      state.openResolver = open
     })
   }
 

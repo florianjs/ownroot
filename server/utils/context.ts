@@ -26,7 +26,7 @@ export function dohUrlFor(device: Device): string | null {
 }
 
 export function toDeviceView(device: Device): DeviceView {
-  return { id: device.id, name: device.name, createdAt: device.createdAt, dohUrl: dohUrlFor(device) }
+  return { id: device.id, name: device.name, createdAt: device.createdAt, dohUrl: dohUrlFor(device), dotHost: dotHostOf(device) }
 }
 
 /** Reads a required string field from a JSON body. */
