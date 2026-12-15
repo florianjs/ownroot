@@ -1,0 +1,165 @@
+export type Mode = 'public' | 'lan'
+export type RecordType = 'A' | 'AAAA'
+
+export interface ResolverSummary {
+  uptimeSeconds: number
+  queries: number
+  cacheHits: number
+  cacheMisses: number
+  cacheHitRatio: number | null
+  staleAnswers: number
+  prefetches: number
+  averageRecursionMs: number
+  medianRecursionMs: number
+  p95RecursionMs: number | null
+  dnssecSecure: number
+  dnssecBogus: number
+  nxdomain: number
+  servfail: number
+  cachedMessages: number
+  cachedRecords: number
+}
+
+export interface Overview {
+  mode: Mode
+  domain: string
+  resolver: { reachable: true, summary: ResolverSummary } | { reachable: false }
+  counts: { devices: number, blocked: number, records: number }
+}
+
+export interface DeviceView {
+  id: string
+  name: string
+  createdAt: string
+  /** Null until a domain is configured (LAN mode has no HTTPS endpoint). */
+  dohUrl: string | null
+}
+
+export interface LocalRecordView {
+  id: string
+  name: string
+  type: RecordType
+  value: string
+}
+
+export interface Rules {
+  blocked: string[]
+  /** Domains subscribed lists must not block. Manual blocks still apply. */
+  allowed: string[]
+  records: LocalRecordView[]
+}
+
+export type BlocklistStrictness = 'light' | 'balanced' | 'strict'
+
+export interface BlocklistCatalogEntry {
+  id: string
+  name: string
+  description: string
+  strictness: BlocklistStrictness
+  url: string
+  approxDomains: number
+  /** Id of the subscription using this entry, or null. */
+  subscriptionId: string | null
+}
+
+export interface BlocklistSubscriptionView {
+  id: string
+  catalogId: string | null
+  name: string
+  url: string
+  addedAt: string
+  updatedAt: string | null
+  checkedAt: string | null
+  domainCount: number
+  /** Lines of the list that DNS cannot apply (IP rules, URL patterns...). */
+  skipped: number
+  /** Why the last update failed; the previous copy stays in use. */
+  error: string | null
+}
+
+export interface Blocklists {
+  catalog: BlocklistCatalogEntry[]
+  subscriptions: BlocklistSubscriptionView[]
+}
+
+export interface BlocklistChange {
+  subscription: BlocklistSubscriptionView
+  /** False when the resolver could not be updated now; it is retried automatically. */
+  applied: boolean
+}
+
+export type StatsRange = '1h' | '24h' | '7d' | '30d'
+
+/** One period of the stats history. Counts are for the period, not totals. */
+export interface StatsPoint {
+  /** Start of the period, Unix seconds. */
+  t: number
+  queries: number
+  cacheHits: number
+  cacheMisses: number
+  /** Answered from an expired cache entry while it was refreshed. */
+  stale: number
+  prefetches: number
+  recursions: number
+  nxdomain: number
+  servfail: number
+  secure: number
+  bogus: number
+  /** Total recursion time in the period, in milliseconds. */
+  recursionMs: number
+  medianMs: number | null
+  p95Ms: number | null
+}
+
+export interface StatsHistory {
+  range: StatsRange
+  /** Width of one point, in seconds. */
+  step: number
+  /** Start of the first period of the range and current time, Unix seconds. */
+  from: number
+  now: number
+  /** Oldest first. Periods without data (app or resolver down) are absent. */
+  points: StatsPoint[]
+}
+
+export interface UpdateStatus {
+  current: string
+  /** Newest release on GitHub, null when unknown or the check is off. */
+  latest: { version: string, name: string, url: string, publishedAt: string } | null
+  available: boolean
+  checkEnabled: boolean
+  /** Shell command that updates the install. */
+  command: string
+}
+
+/** What the sign-in page and the router need to know. */
+export interface AuthStatus {
+  authenticated: boolean
+  /** No sign-in method yet: the first-run wizard is open. */
+  setupNeeded: boolean
+  methods: { password: boolean, github: boolean }
+}
+
+export interface SetupState {
+  needed: boolean
+  /** The setup code was accepted in this browser. */
+  unlocked: boolean
+  mode: Mode
+  /** Paste into the GitHub OAuth App as "Authorization callback URL". */
+  githubCallbackUrl: string
+  /** Paste into the GitHub OAuth App as "Homepage URL". */
+  homepageUrl: string
+  /** GitHub App created from the wizard, waiting for "Finish setup". */
+  githubApp: { name: string, htmlUrl: string } | null
+}
+
+/** Form the wizard posts to github.com to create a GitHub App. */
+export interface GithubAppForm {
+  action: string
+  manifest: string
+}
+
+export interface SetupFinish {
+  /** Where the browser goes next: the dashboard, or GitHub to connect the admin account. */
+  redirect: string
+}

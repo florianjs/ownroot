@@ -1,0 +1,44 @@
+import tailwindcss from '@tailwindcss/vite'
+import { version } from './package.json'
+
+export default defineNuxtConfig({
+  compatibilityDate: '2026-12-01',
+  // The dashboard is an authenticated single-page app; nothing to render on the server.
+  ssr: false,
+  devtools: { enabled: false },
+  modules: ['@nuxt/eslint'],
+  css: ['~/assets/css/main.css'],
+  vite: { plugins: [tailwindcss()] },
+
+  // Each key is overridden by its NUXT_* environment variable (see .env.example).
+  runtimeConfig: {
+    mode: 'public',
+    domain: '',
+    adminPassword: '',
+    sessionPassword: '',
+    apiKey: '',
+    setupCode: '',
+    /** Version of this build, from package.json. */
+    version,
+    /** Daily check for a new GitHub release (server side). NUXT_UPDATE_CHECK=false turns it off. */
+    updateCheck: true,
+    updateRepository: 'florianjs/ownroot',
+    unboundHost: '127.0.0.1',
+    unboundPort: 53,
+    controlSocket: '/run/ownroot/control.sock',
+    dataDir: './.data',
+  },
+
+  app: {
+    head: {
+      title: 'ownroot',
+      htmlAttrs: { lang: 'en' },
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { name: 'robots', content: 'noindex, nofollow' },
+        { name: 'referrer', content: 'no-referrer' },
+      ],
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    },
+  },
+})

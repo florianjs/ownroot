@@ -1,0 +1,45 @@
+# Base stack: the resolver and its dashboard.
+# Add compose.public.yaml (VPS, HTTPS) or compose.lan.yaml (home network).
+# scripts/init.sh writes the right COMPOSE_FILE into .env for you.
+name: ownroot
+
+services:
+  unbound:
+    build: ./docker/unbound
+    restart: unless-stopped
+    volumes:
+      - control:/run/ownroot
+      - anchor:/var/lib/ownroot
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      unbound:
+        condition: service_healthy
+    environment:
+      NUXT_MODE: ${NUXT_MODE:-public}
+      NUXT_DOMAIN: ${NUXT_DOMAIN:-}
+      # Optional, older installs only: the setup wizard now stores sign-in methods in /data/auth.json.
+      NUXT_ADMIN_PASSWORD: ${NUXT_ADMIN_PASSWORD:-}
+      NUXT_SESSION_PASSWORD: ${NUXT_SESSION_PASSWORD:?Run scripts/init.sh to create .env}
+      NUXT_API_KEY: ${NUXT_API_KEY:-}
+      # One-time code for the first-run wizard, written by init.sh. Useless once setup is done.
+      NUXT_SETUP_CODE: ${NUXT_SETUP_CODE:-}
+      # Daily check for a new ownroot release on GitHub. Set to false to turn it off.
+      NUXT_UPDATE_CHECK: ${NUXT_UPDATE_CHECK:-true}
+      NUXT_UNBOUND_HOST: unbound
+      NUXT_UNBOUND_PORT: "53"
+      NUXT_CONTROL_SOCKET: /run/ownroot/control.sock
+      NUXT_DATA_DIR: /data
+    volumes:
+      - control:/run/ownroot
+      - data:/data
+
+volumes:
+  # Unbound's control socket, shared with the dashboard.
+  control:
+  # DNSSEC root trust anchor.
+  anchor:
+  # Devices, rules, blocklists, stats history and sign-in settings (auth.json).
+  data:

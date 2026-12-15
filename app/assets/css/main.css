@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+
+/* Fonts are bundled with the app: the dashboard makes no third-party request. */
+@theme {
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-paper: #f5f7fc;
+  --color-ink: #101930;
+  --color-slate: #586783;
+  --color-line: #dfe5ef;
+  --color-cobalt: #2855e5;
+  --color-danger: #ba303c;
+  --color-ok: #127052;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2 {
+    font-family: var(--font-display);
+    line-height: 1.15;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  h1 { font-size: clamp(2rem, 3.5vw, 2.5rem); }
+  h2 { font-size: 1.35rem; }
+  button:enabled, summary, select { cursor: pointer; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
+  :disabled { cursor: wait; opacity: 0.65; }
+  ::selection { background: #d5e0ff; color: var(--color-ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@layer components {
+  .button, .icon-button {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition;
+  }
+
+  .button { @apply px-4; }
+  .icon-button { @apply size-11 text-slate hover:bg-slate/8 hover:text-ink; }
+  .button:enabled:active, .icon-button:enabled:active { transform: translateY(1px); }
+  .button-primary {
+    @apply border border-[#254ed4] text-white;
+    background: linear-gradient(#3969f7, #2350de);
+    box-shadow: inset 0 1px 0 #ffffff35, 0 2px 4px #163cbb24;
+  }
+
+  .button-primary:hover { filter: brightness(.94); }
+  .button-quiet { @apply border border-line bg-white text-ink shadow-xs hover:border-slate/50 hover:bg-paper; }
+  .button-danger { @apply bg-danger text-white hover:bg-red-800; }
+
+  .field {
+    @apply block min-h-12 w-full min-w-0 rounded-xl border border-[#cdd6e5] bg-white px-3.5 py-2.5 text-base text-ink transition placeholder:text-[#77849a] sm:text-[15px];
+    box-shadow: 0 1px 2px #142c5410;
+  }
+
+  .field:focus {
+    outline: none;
+    border-color: #527df8;
+    box-shadow: 0 0 0 3px #315fe519;
+  }
+
+  .field[aria-invalid="true"] { border-color: var(--color-danger); }
+  .field-label { @apply mb-2 block text-sm font-semibold; }
+  .sheet {
+    @apply rounded-2xl border border-line bg-white;
+    box-shadow: 0 2px 4px #122e5d04, 0 5px 16px #122e5d03;
+  }
+
+  .panel { @apply p-5 sm:p-7; }
+  .section-title { @apply flex items-center gap-3; }
+  .section-title > svg { @apply size-5 text-cobalt; }
+  .description { @apply mt-2 max-w-2xl text-[15px] leading-relaxed text-slate; }
+  .count { @apply rounded-lg bg-paper px-2 py-1 font-sans text-sm font-semibold tracking-normal text-slate tabular-nums; }
+  .feedback { @apply mt-3 text-sm font-medium text-danger; }
+  .disclosure { @apply flex items-center gap-2 rounded-md text-sm font-medium; }
+  .disclosure svg:last-child { transition: transform 160ms; }
+  details[open] > .disclosure svg:last-child { transform: rotate(180deg); }
+  .list-row { @apply flex items-center justify-between gap-3 border-t border-line px-5 py-4 sm:px-7; }
+}

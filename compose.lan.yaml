@@ -1,0 +1,12 @@
+# LAN mode: a NAS, a Raspberry Pi or any machine at home.
+# Plain DNS on port 53 for the local network, dashboard on port 3000.
+# Do not forward port 53 from your router to this machine.
+services:
+  unbound:
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+
+  app:
+    ports:
+      - "3000:3000"

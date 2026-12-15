@@ -1,0 +1,23 @@
+# Public mode: a VPS with a domain name. Caddy gets the TLS certificate
+# and serves both the dashboard and each device's DNS over HTTPS address.
+# Port 53 is never published.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      NUXT_DOMAIN: ${NUXT_DOMAIN:?Set NUXT_DOMAIN to the domain pointing at this server}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:
