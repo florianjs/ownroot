@@ -26,9 +26,11 @@ export interface AuthSettings {
   version: 1
   passwordHash: string | null
   github: GithubSettings | null
+  /** Bumped when the password changes: sessions signed in with an older value are signed out. */
+  sessionGeneration: number
 }
 
-export const emptyAuthSettings = (): AuthSettings => ({ version: 1, passwordHash: null, github: null })
+export const emptyAuthSettings = (): AuthSettings => ({ version: 1, passwordHash: null, github: null, sessionGeneration: 0 })
 
 /** True once at least one way to sign in exists. */
 export function hasSignInMethod(settings: AuthSettings): boolean {
@@ -72,6 +74,32 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const expected = Buffer.from(hash, 'base64url')
   const key = await derive(password, Buffer.from(salt, 'base64url'), { N: Number(N), r: Number(r), p: Number(p), keylen: expected.length })
   return key.length === expected.length && timingSafeEqual(key, expected)
+}
+
+export type PasswordChange =
+  | { ok: true, settings: AuthSettings }
+  | { ok: false, statusCode: 400 | 401, message: string }
+
+/**
+ * Sets a new password. The current one is required when there is one: the hash, or else the
+ * plain password from an older `.env`. An admin who signs in with GitHub only may add one freely.
+ * Every other browser is signed out.
+ */
+export async function changePassword(
+  settings: AuthSettings,
+  input: { current: string, password: string },
+  legacyPassword: string,
+): Promise<PasswordChange> {
+  const problem = passwordProblem(input.password)
+  if (problem) return { ok: false, statusCode: 400, message: problem }
+  const currentValid = settings.passwordHash
+    ? await verifyPassword(input.current, settings.passwordHash)
+    : legacyPassword ? safeEqual(input.current, legacyPassword) : true
+  if (!currentValid) return { ok: false, statusCode: 401, message: 'The current password is wrong' }
+  return {
+    ok: true,
+    settings: { ...settings, passwordHash: await hashPassword(input.password), sessionGeneration: settings.sessionGeneration + 1 },
+  }
 }
 
 // --- Setup code -------------------------------------------------------------

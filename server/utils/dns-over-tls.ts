@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import * as acme from 'acme-client'
 import { findBySecret } from '../lib/auth'
 import { CloudflareDns, certificateNames, needsRenewal, readCertificate } from '../lib/certificate'
-import { RCODE_SERVFAIL, errorAnswer } from '../lib/dns-wire'
+import { RCODE_REFUSED, RCODE_SERVFAIL, errorAnswer } from '../lib/dns-wire'
 import { dotHostFor } from '../lib/dot'
 import type { DotClient } from '../lib/dot-server'
 import { PUBLIC_MAX_QUERY_LENGTH } from '../lib/public-resolver'
@@ -123,7 +123,9 @@ export async function answerDotQuery(query: Uint8Array, client: DotClient): Prom
   const state = await useStore().read()
   try {
     if (client.name.kind === 'device') {
-      if (!findDevice(state.devices, client.name.label)) return null
+      const device = findDevice(state.devices, client.name.label)
+      if (!device) return null
+      if (!takeDeviceAllowance(device.id)) return errorAnswer(query, RCODE_REFUSED)
       return await askUnbound(query)
     }
     if (!isPublicResolverOpen(state) || query.length > PUBLIC_MAX_QUERY_LENGTH) return null

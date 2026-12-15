@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  AuthStore, GithubError, SetupGate, emptyAuthSettings, findGithubAccount, githubAuthorizeUrl, githubClientProblem,
+  AuthStore, GithubError, SetupGate, changePassword, emptyAuthSettings, findGithubAccount, githubAuthorizeUrl, githubClientProblem,
   githubAppFromManifestCode, githubAppManifest, githubAppName, githubUserFromCode, hasSignInMethod, hashPassword, passwordProblem, pkceChallenge, randomToken, verifyPassword,
 } from '../server/lib/admin-auth'
 
@@ -29,6 +29,34 @@ describe('passwords', () => {
     expect(passwordProblem('short')).toMatch(/at least 12/)
     expect(passwordProblem('twelve chars')).toBeNull()
     expect(passwordProblem('x'.repeat(257))).toMatch(/at most/)
+  })
+})
+
+describe('changePassword', () => {
+  const next = 'a brand new password'
+
+  it('needs the current password when a hash exists, and bumps the session generation', async () => {
+    const settings = { ...emptyAuthSettings(), passwordHash: await hashPassword('the old password'), sessionGeneration: 2 }
+    expect(await changePassword(settings, { current: 'wrong password!', password: next }, '')).toMatchObject({ ok: false, statusCode: 401 })
+    const result = await changePassword(settings, { current: 'the old password', password: next }, '')
+    if (!result.ok) throw new Error(result.message)
+    expect(result.settings.sessionGeneration).toBe(3)
+    expect(await verifyPassword(next, result.settings.passwordHash ?? '')).toBe(true)
+    expect(await verifyPassword('the old password', result.settings.passwordHash ?? '')).toBe(false)
+  })
+
+  it('checks the plain .env password of older installs', async () => {
+    const settings = emptyAuthSettings()
+    expect(await changePassword(settings, { current: 'nope', password: next }, 'legacy password')).toMatchObject({ ok: false, statusCode: 401 })
+    expect((await changePassword(settings, { current: 'legacy password', password: next }, 'legacy password')).ok).toBe(true)
+  })
+
+  it('lets a GitHub-only admin add a password without a current one', async () => {
+    expect((await changePassword(emptyAuthSettings(), { current: '', password: next }, '')).ok).toBe(true)
+  })
+
+  it('refuses a short password before checking anything', async () => {
+    expect(await changePassword(emptyAuthSettings(), { current: '', password: 'short' }, '')).toMatchObject({ ok: false, statusCode: 400 })
   })
 })
 
@@ -161,6 +189,12 @@ describe('AuthStore', () => {
     expect((await store.read()).passwordHash).toBe('scrypt$1')
     expect((await stat(path)).mode & 0o777).toBe(0o600)
     expect(await readFile(path, 'utf8')).toContain('"version": 1')
+  })
+
+  it('reads files written before sessions had a generation as generation 0', async () => {
+    const path = join(await mkdtemp(join(tmpdir(), 'ownroot-auth-')), 'auth.json')
+    await writeFile(path, '{"version": 1, "passwordHash": "scrypt$1", "github": null}')
+    expect((await new AuthStore(path).read()).sessionGeneration).toBe(0)
   })
 
   it('refuses an unreadable file instead of reopening the wizard', async () => {

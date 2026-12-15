@@ -13,6 +13,8 @@ services:
     build: !reset null
     image: node:22-alpine
     restart: "no"
+    # npm ci and the dev server write caches outside the mounted folders.
+    read_only: false
     working_dir: /app
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
     environment:

@@ -75,6 +75,9 @@ These are the product. A change that weakens one needs an explicit decision from
    The open resolver is the only DNS endpoint without a token; it must stay off until the admin turns it on.
    DoT labels (`Device.dotLabel`) are secrets too, separate from DoH tokens, checked with `findBySecret` on every query.
 7. **Unbound and the app share uid/gid 1000** so the app can use the control socket. Keep both Dockerfiles in sync.
+8. **Containers stay hardened**: `read_only`, `cap_drop: [ALL]`, `no-new-privileges` (`compose.yaml`,
+   `compose.public.yaml`). Unbound keeps only CHOWN, DAC_OVERRIDE, SETUID, SETGID and NET_BIND_SERVICE to
+   start as root and drop to uid 1000. A new write path needs a volume or a tmpfs, not a writable root.
 
 ## Conventions
 

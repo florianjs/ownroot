@@ -56,6 +56,14 @@ export const publicTraffic = { answered: 0, refused: 0, limited: 0 }
 /** Burst of 100 queries, then 20 per second, per client address, shared by DoH and DoT. */
 const publicBuckets = new ClientBuckets(100, 20, 10_000)
 
+/**
+ * Per device, DoH and DoT together. A phone loading a heavy page stays far below this;
+ * a leaked device address cannot carry real traffic.
+ */
+const deviceBuckets = new ClientBuckets(500, 50, 10_000)
+
+export const takeDeviceAllowance = (deviceId: string): boolean => deviceBuckets.take(deviceId)
+
 /** True when the public resolver is open and can be: public mode with a domain. */
 export function isPublicResolverOpen(state: State): boolean {
   return state.openResolver && useMode() === 'public' && useRuntimeConfig().domain.length > 0

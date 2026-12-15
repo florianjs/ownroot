@@ -7,6 +7,11 @@ services:
   unbound:
     build: ./docker/unbound
     restart: unless-stopped
+    # Starts as root to fix volume ownership and bind port 53, then Unbound drops to uid 1000.
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETUID, SETGID, NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
     volumes:
       - control:/run/ownroot
       - anchor:/var/lib/ownroot
@@ -14,6 +19,11 @@ services:
   app:
     build: .
     restart: unless-stopped
+    # Runs as uid 1000 and writes only to /data.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     depends_on:
       unbound:
         condition: service_healthy

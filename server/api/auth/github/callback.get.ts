@@ -1,5 +1,5 @@
 import { safeEqual } from '../../../lib/auth'
-import { GithubError, findGithubAccount, githubUserFromCode, type GithubAccount } from '../../../lib/admin-auth'
+import { GithubError, emptyAuthSettings, findGithubAccount, githubUserFromCode, type GithubAccount } from '../../../lib/admin-auth'
 
 const MAX_FLOW_MS = 10 * 60_000
 
@@ -34,10 +34,10 @@ export default defineEventHandler(async (event) => {
     catch (error) {
       return failWith(error instanceof GithubError ? `github-${error.reason}` : 'github-failed')
     }
-    await saveAuthSettings({ version: 1, passwordHash: pending.passwordHash, github: { ...pending.github, accounts: [account] } })
+    await saveAuthSettings({ ...emptyAuthSettings(), passwordHash: pending.passwordHash, github: { ...pending.github, accounts: [account] } })
     useSetupGate().close()
     setCreatedApp(null)
-    await session.update({ admin: true, setup: false })
+    await signInAsAdmin(event, { setup: false })
     return sendRedirect(event, '/')
   }
 
@@ -51,6 +51,6 @@ export default defineEventHandler(async (event) => {
     return failWith(error instanceof GithubError ? `github-${error.reason}` : 'github-failed')
   }
   if (!findGithubAccount(settings, account.id)) return failWith('github-not-allowed')
-  await session.update({ admin: true })
+  await signInAsAdmin(event)
   return sendRedirect(event, '/')
 })

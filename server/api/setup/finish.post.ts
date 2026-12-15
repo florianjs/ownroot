@@ -1,5 +1,5 @@
 import {
-  githubAuthorizeUrl, githubClientProblem, hashPassword, passwordProblem, randomToken,
+  emptyAuthSettings, githubAuthorizeUrl, githubClientProblem, hashPassword, passwordProblem, randomToken,
 } from '../../lib/admin-auth'
 import type { SetupFinish } from '#shared/types/api'
 
@@ -44,9 +44,9 @@ export default defineEventHandler(async (event): Promise<SetupFinish> => {
   const passwordHash = password ? await hashPassword(password) : null
 
   if (!github) {
-    await saveAuthSettings({ version: 1, passwordHash, github: null })
+    await saveAuthSettings({ ...emptyAuthSettings(), passwordHash, github: null })
     useSetupGate().close()
-    await session.update({ admin: true, setup: false })
+    await signInAsAdmin(event, { setup: false })
     return { redirect: '/' }
   }
 

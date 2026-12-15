@@ -6,6 +6,8 @@ const MIN_SESSION_PASSWORD_LENGTH = 32
 
 interface SessionData {
   admin?: boolean
+  /** `sessionGeneration` of auth.json at sign-in. Absent in sessions made before it existed: 0. */
+  generation?: number
   /** The setup code was accepted: the wizard may save sign-in methods. */
   setup?: boolean
   /** A GitHub sign-in in progress. */
@@ -44,7 +46,15 @@ export async function isAdmin(event: H3Event): Promise<boolean> {
   if (hasValidApiKey(event)) return true
   if (!hasSessionSecret()) return false
   const session = await useAdminSession(event)
-  return session.data.admin === true
+  if (session.data.admin !== true) return false
+  return (session.data.generation ?? 0) === (await readAuthSettings()).sessionGeneration
+}
+
+/** Marks the browser as signed in, for the current session generation. */
+export async function signInAsAdmin(event: H3Event, extra: Partial<SessionData> = {}): Promise<void> {
+  const session = await useAdminSession(event)
+  const { sessionGeneration } = await readAuthSettings()
+  await session.update({ ...extra, admin: true, generation: sessionGeneration })
 }
 
 /** Client address for rate limits. X-Forwarded-For is trusted only behind the bundled proxy. */

@@ -4,7 +4,6 @@ import { verifyPassword } from '../../lib/admin-auth'
 const limiter = new RateLimiter(5, 60_000)
 
 export default defineEventHandler(async (event) => {
-  const session = await useAdminSession(event)
   const client = clientAddress(event)
   if (!limiter.allow(client)) throw createError({ statusCode: 429, message: 'Too many attempts. Wait a minute and try again.' })
 
@@ -17,6 +16,6 @@ export default defineEventHandler(async (event) => {
   if (!valid) throw createError({ statusCode: 401, message: 'Wrong password' })
 
   limiter.reset(client)
-  await session.update({ admin: true })
+  await signInAsAdmin(event)
   return { authenticated: true }
 })

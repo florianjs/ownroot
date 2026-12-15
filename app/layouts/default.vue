@@ -3,6 +3,7 @@ import type { UpdateStatus } from '#shared/types/api'
 
 const api = useApi()
 const signingOut = ref(false)
+const changingPassword = ref(false)
 const error = ref('')
 const links = [
   { to: '/', label: 'Overview', icon: 'overview' },
@@ -77,9 +78,15 @@ async function signOut() {
             {{ link.label }}
           </NuxtLink>
         </nav>
-        <button type="button" class="button text-slate hover:bg-paper hover:text-ink" :disabled="signingOut" @click="signOut">
-          <AppIcon name="logout" /> Sign out
-        </button>
+        <div class="flex items-center gap-1">
+          <button type="button" class="button text-slate hover:bg-paper hover:text-ink" @click="changingPassword = true">
+            <AppIcon name="lock" /> <span class="max-sm:sr-only">Password</span>
+          </button>
+          <button type="button" class="button text-slate hover:bg-paper hover:text-ink" :disabled="signingOut" @click="signOut">
+            <AppIcon name="logout" /> Sign out
+          </button>
+        </div>
+        <ChangePassword v-if="changingPassword" @dismiss="changingPassword = false" />
       </div>
     </header>
 

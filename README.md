@@ -170,7 +170,11 @@ else can claim a fresh server. Choose an admin password (stored as a scrypt hash
   finish a sign-in.
 - **Lost access:** `docker compose exec app rm /data/auth.json && docker compose restart app` reopens
   the wizard. Devices, rules and lists are kept.
-- **Older installs** with `NUXT_ADMIN_PASSWORD` in `.env` keep signing in with it.
+- **Change the password:** Password, at the top of the dashboard. Every other browser is signed out.
+- **Older installs** with `NUXT_ADMIN_PASSWORD` in `.env` keep signing in with it until they set a new
+  password from the dashboard; the line can then be removed from `.env`.
+
+Security reports and the threat model: [SECURITY.md](SECURITY.md).
 
 The admin API accepts either the dashboard session or `Authorization: Bearer $NUXT_API_KEY` when a key is set:
 
