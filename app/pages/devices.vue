@@ -12,12 +12,81 @@ const selected = ref<DeviceView | null>(null)
 const removeError = ref('')
 const notice = ref('')
 
-const guides = [
-  { title: 'iPhone, iPad and Mac', text: 'Download the Apple profile on the device, then install it in Settings. All apps will use your resolver on Wi-Fi and mobile data.' },
-  { title: 'Firefox, Chrome, Edge and Brave', text: 'In the browser’s privacy settings, turn on secure DNS (DNS over HTTPS). Choose a custom provider and paste the address. This change only applies to that browser.' },
-  { title: 'Windows 11', text: 'In Network settings, edit the DNS server assignment. Enter your server’s IP address, set DNS over HTTPS to manual and paste the device address as the template.' },
-  { title: 'Android', text: 'Use a browser with secure DNS. Android’s system-wide Private DNS setting requires DNS over TLS, which ownroot does not yet support.' },
-]
+interface Guide {
+  title: string
+  intro: string
+  steps: string[]
+  note?: string
+}
+
+// Menu names as they appear in each system (English UI), "›" between levels.
+const guides = computed<Guide[]>(() => {
+  const domain = overview.value?.domain || 'your domain'
+  return [
+    {
+      title: 'iPhone and iPad',
+      intro: 'The Apple profile sets the whole device, every app, on Wi-Fi and mobile data. Do this on the iPhone or iPad itself.',
+      steps: [
+        `Open https://${domain} in Safari on the device and sign in.`,
+        'Go to Devices, add the device if needed, then tap Apple profile and Allow.',
+        'Open Settings: tap Profile Downloaded near the top (or General › VPN & Device Management).',
+        'Tap Install, enter the device passcode, then Install again.',
+      ],
+      note: 'To stop using ownroot: Settings › General › VPN & Device Management › the ownroot profile › Remove Profile.',
+    },
+    {
+      title: 'Mac',
+      intro: 'Same Apple profile, for every app on the Mac.',
+      steps: [
+        'Click Apple profile next to the device: the file goes to Downloads.',
+        'Double-click the file. macOS says the profile is waiting for review.',
+        'Open System Settings › General › Device Management (on macOS 13 and 14: Privacy & Security › Profiles).',
+        'Double-click the ownroot profile, click Install, then confirm with your password.',
+        'Delete the downloaded file afterwards: it contains the device’s secret address.',
+      ],
+    },
+    {
+      title: 'Windows 11',
+      intro: `Windows needs the server’s IP address and the device address. To find the IP, run nslookup ${domain} in a terminal, or use the IP of your VPS.`,
+      steps: [
+        'Click Copy next to the device.',
+        'Open Settings › Network & internet › Wi-Fi (or Ethernet) › Hardware properties.',
+        'Next to DNS server assignment, click Edit and choose Manual.',
+        'Turn on IPv4. In Preferred DNS, enter the server’s IP address.',
+        'Set DNS over HTTPS to On (manual template), paste the address as the template, and turn Fallback to plaintext off.',
+        'Click Save. Repeat for each network you use (Wi-Fi, Ethernet).',
+      ],
+      note: 'Windows 10 has no system DNS over HTTPS setting: use the browser setting below.',
+    },
+    {
+      title: 'Android',
+      intro: 'Android’s Private DNS setting only takes DNS over TLS, which ownroot does not offer yet. Two ways around it:',
+      steps: [
+        'Whole phone: install Intra (by Jigsaw, free) from Google Play, open Settings › Choose DNS over HTTPS server › Custom server URL, paste the device address and turn Intra on.',
+        'Browser only: in Chrome, open ⋮ › Settings › Privacy and security › Use secure DNS › Custom and paste the address.',
+      ],
+    },
+    {
+      title: 'Chrome, Edge, Brave and Firefox',
+      intro: 'Only that browser uses ownroot; other apps on the computer keep their DNS. Copy the device address first.',
+      steps: [
+        'Chrome and Brave: Settings › Privacy and security › Security › Use secure DNS › Select DNS provider › Add custom DNS service provider, then paste.',
+        'Edge: Settings › Privacy, search, and services › Security › Use secure DNS › Choose a service provider, then paste.',
+        'Firefox: Settings › Privacy & Security › DNS over HTTPS › Max Protection › Choose provider › Custom, then paste.',
+      ],
+      note: 'Firefox’s Max Protection never falls back to your provider’s DNS: if ownroot is down, pages do not load. Increased Protection falls back.',
+    },
+    {
+      title: 'Check that it works',
+      intro: 'After setup, browse a few sites on the device, then:',
+      steps: [
+        'Open Stats: the queries count goes up within a minute.',
+        'Block a test domain in Rules (for example example.com) and open it on the device: it should fail to load. Remove the rule afterwards.',
+      ],
+      note: 'Some apps bring their own DNS (Chrome’s secure DNS set to a provider, VPN apps, iCloud Private Relay): turn that off on the device, or they skip ownroot.',
+    },
+  ]
+})
 
 async function load() {
   loadError.value = ''
@@ -133,9 +202,19 @@ onMounted(() => void load())
           <summary class="disclosure justify-between py-4 text-[15px] hover:text-cobalt">
             {{ guide.title }} <AppIcon name="chevron" class="text-slate" />
           </summary>
-          <p class="description mt-0 pb-5">
-            {{ guide.text }}
-          </p>
+          <div class="max-w-2xl pb-6 text-[15px] leading-relaxed">
+            <p class="text-slate">
+              {{ guide.intro }}
+            </p>
+            <ol class="guide-steps mt-4 space-y-3">
+              <li v-for="item in guide.steps" :key="item" class="wrap-anywhere">
+                {{ item }}
+              </li>
+            </ol>
+            <p v-if="guide.note" class="mt-4 rounded-xl bg-paper px-4 py-3 text-sm text-slate">
+              {{ guide.note }}
+            </p>
+          </div>
         </details>
       </section>
     </template>
@@ -174,5 +253,14 @@ ol li::before {
   font-weight: 600;
   color: var(--color-cobalt);
   background: #edf2ff;
+}
+.guide-steps li {
+  padding-left: 2.25rem;
+}
+.guide-steps li::before {
+  top: .125rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: .8125rem;
 }
 </style>

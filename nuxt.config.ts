@@ -23,6 +23,8 @@ export default defineNuxtConfig({
     /** Daily check for a new GitHub release (server side). NUXT_UPDATE_CHECK=false turns it off. */
     updateCheck: true,
     updateRepository: 'florianjs/ownroot',
+    /** Command the update banner shows. install.sh sets it to the real path. */
+    updateCommand: 'cd ownroot && scripts/update.sh',
     unboundHost: '127.0.0.1',
     unboundPort: 53,
     controlSocket: '/run/ownroot/control.sock',

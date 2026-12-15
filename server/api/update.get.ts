@@ -7,6 +7,6 @@ export default defineEventHandler((): UpdateStatus => {
     latest,
     available,
     checkEnabled: isUpdateCheckEnabled(),
-    command: 'cd ownroot && scripts/update.sh',
+    command: useRuntimeConfig().updateCommand,
   }
 })

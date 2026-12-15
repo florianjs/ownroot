@@ -28,6 +28,8 @@ services:
       NUXT_SETUP_CODE: ${NUXT_SETUP_CODE:-}
       # Daily check for a new ownroot release on GitHub. Set to false to turn it off.
       NUXT_UPDATE_CHECK: ${NUXT_UPDATE_CHECK:-true}
+      # Command the update banner shows (install.sh writes the real path).
+      NUXT_UPDATE_COMMAND: ${NUXT_UPDATE_COMMAND:-cd ownroot && scripts/update.sh}
       NUXT_UNBOUND_HOST: unbound
       NUXT_UNBOUND_PORT: "53"
       NUXT_CONTROL_SOCKET: /run/ownroot/control.sock

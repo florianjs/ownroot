@@ -54,38 +54,55 @@ your devices ──DoH──▶ Caddy (TLS) ──▶ ownroot app ──▶ Unbo
 
 The app manages Unbound through its control socket (the `unbound-control` protocol), so it never rewrites Unbound's configuration.
 
-## Install on a VPS (public mode)
+## Install
 
-You need Docker, a domain name pointing at the server, and ports 80 and 443 open.
+On a fresh Debian or Ubuntu server, as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/florianjs/ownroot/main/scripts/install.sh -o install.sh
+sudo bash install.sh
+```
+
+The installer:
+
+1. checks the server (system, RAM, disk, free ports, your domain's DNS record);
+2. asks the mode: **public** (a VPS with a domain name, HTTPS) or **lan** (a machine at home, DNS on port 53);
+3. installs Docker, git and curl if they are missing;
+4. runs the security checks (`scripts/harden-host.sh`): SSH keys only, fail2ban, automatic security updates,
+   firewall. Each fix is explained and asked first; nothing that could lock you out is the default;
+5. downloads the latest release to `/opt/ownroot`, writes `.env` with fresh secrets, builds and starts;
+6. prints a one-time link that opens the setup wizard, where you choose how you sign in
+   (an admin password, GitHub, or both).
+
+Without questions: `sudo bash install.sh --yes --mode public --domain dns.example.com` (or `--mode lan`).
+Run it again at any time: it keeps `.env` and your data. `--help` lists the options.
+
+Public mode needs a domain name pointing at the server and ports 80 and 443 open. In LAN mode, set the
+machine's IP as the DNS server in your router's DHCP settings, and do not forward port 53 from your router.
+On Ubuntu, the installer offers to turn off systemd-resolved's listener, which holds port 53.
+
+<details>
+<summary>By hand (any system with Docker)</summary>
 
 ```sh
 git clone https://github.com/florianjs/ownroot && cd ownroot
-scripts/init.sh public dns.example.com   # writes .env with fresh secrets
-docker compose up -d --build
-docker compose logs app | grep "setup code"
-```
-
-Open `https://dns.example.com`: the setup wizard asks for that code, then how you will sign in (an admin password, GitHub, or both). Then add a device.
-
-## Install at home (LAN mode)
-
-For a NAS, a Raspberry Pi or any machine that stays on. Plain DNS on port 53 for your local network, dashboard on port 3000.
-
-```sh
-scripts/init.sh lan
+scripts/init.sh public dns.example.com   # or: scripts/init.sh lan
 docker compose up -d --build
 ```
 
-Open `http://<machine ip>:3000` and follow the setup wizard (same setup code as above), then set that machine's IP as the DNS server in your router's DHCP settings. Do not forward port 53 from your router.
+`init.sh` prints the setup link. Security checks, on Debian or Ubuntu: `sudo scripts/harden-host.sh`.
+</details>
 
 ## Set up a device (public mode)
 
 | Device | How |
 | --- | --- |
 | iPhone, iPad, Mac | Download the Apple profile from the Devices page, install it from Settings. System-wide. |
-| Firefox, Chrome, Edge, Brave | Secure DNS setting, custom provider, paste the device address. That browser only. |
 | Windows 11 | DNS over HTTPS set to manual, with the server IP and the device address as template. |
-| Android | Not yet: private DNS on Android uses DNS over TLS (see roadmap). Use a browser with secure DNS. |
+| Android | Private DNS needs DNS over TLS (see roadmap). System-wide with the Intra app (custom DoH server), or a browser. |
+| Chrome, Edge, Brave, Firefox | Secure DNS setting, custom provider, paste the device address. That browser only. |
+
+The Devices page has step-by-step guides for each one.
 
 ## What it does not do
 
@@ -106,7 +123,7 @@ Be clear about what you get.
 When a new release is out, the dashboard shows a banner. On the server:
 
 ```sh
-cd ownroot && scripts/update.sh
+sudo /opt/ownroot/scripts/update.sh
 ```
 
 It moves to the latest release tag and rebuilds; devices, rules, lists, stats and sign-in live in Docker
