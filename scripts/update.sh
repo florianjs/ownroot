@@ -40,5 +40,12 @@ if ! docker compose build; then
     exit 1
 fi
 docker compose up -d
+# Caddy reads its config once, and git replaces the Caddyfile with a new file
+# that a running container does not see: recreate Caddy when they differ.
+if docker compose ps --services --status running 2>/dev/null | grep -qx caddy \
+    && ! docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - docker/caddy/Caddyfile; then
+    echo "Restarting Caddy to load the new Caddyfile."
+    docker compose up -d --force-recreate caddy
+fi
 docker image prune -f >/dev/null 2>&1 || true
 echo "Done. ownroot $after is running."
