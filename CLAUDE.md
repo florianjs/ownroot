@@ -44,6 +44,10 @@ signed-in session for the other tests, which run one at a time. Videos, traces a
 `e2e-results/` (gitignored). `E2E_KEEP=1 npm run test:e2e` leaves the stack up. Needs Docker, Chromium
 (`npx playwright install chromium`) and internet access (Unbound recursion, the blocklist test).
 
+On each pull request, GitHub runs `ci.yml` (lint, types, unit tests, build, Docker images, E2E),
+`codeql.yml` (security analysis) and `claude-review.yml` (Claude review against the invariants below).
+Mention `@claude` in a comment to ask Claude for more (`claude.yml`). Dependabot opens update PRs weekly.
+
 The dev server runs in a container because the app reaches Unbound through a unix socket stored
 in a Docker volume. `npm run dev` on the host works for UI work, but the resolver shows as unreachable.
 
