@@ -39,6 +39,12 @@ describe('rules', () => {
     ])
   })
 
+  it('leaves out a saved address Unbound would refuse: it would fail the whole replay', async () => {
+    const { calls, run } = recorder()
+    await replayRecords(run, [{ id: '9', name: 'v6.home.arpa', type: 'AAAA', value: 'fe80::1%eth0' }, nasV4])
+    expect(calls).toEqual([{ command: 'local_datas', input: ['nas.home.arpa. 300 IN A 192.168.1.10'] }])
+  })
+
   it('sends nothing when there is no record', async () => {
     const { calls, run } = recorder()
     await replayRecords(run, [])

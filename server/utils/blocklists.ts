@@ -1,63 +1,31 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { BlockSync, desiredZones } from '../lib/blocks'
-import { isDue, refreshSubscription } from '../lib/subscriptions'
+import blocksWorkerSource from '#blocks-worker'
+import { BlockClient } from '../lib/block-client'
+import { isDue } from '../lib/subscriptions'
 import type { Subscription } from '../lib/store'
 import type { BlocklistSubscriptionView } from '#shared/types/api'
 
 /**
- * Nitro glue for blocklists: list files on the data volume, the in-memory
- * copy of their domains, and applying manual blocks plus lists to Unbound.
+ * Nitro glue for blocklists. The work itself (downloads, parsing, comparing
+ * a million domains, talking to Unbound) happens in a worker thread, so DNS
+ * answers are not held up meanwhile.
  */
 
-const lists = new Map<string, string[]>()
 const inFlight = new Map<string, Promise<RefreshResult>>()
-let blockSync: BlockSync | null = null
+let client: BlockClient | null = null
 
-export function useBlockSync(): BlockSync {
-  blockSync ??= new BlockSync(runControl)
-  return blockSync
+export function useBlockClient(): BlockClient {
+  const { dataDir, controlSocket } = useRuntimeConfig()
+  client ??= new BlockClient(blocksWorkerSource, { folder: join(dataDir, 'blocklists'), controlSocket })
+  return client
 }
 
-/** Subscription ids are UUIDs created by the store, so the path stays inside the folder. */
-const listPath = (id: string): string => join(useRuntimeConfig().dataDir, 'blocklists', `${id}.txt`)
-
-async function loadList(id: string): Promise<string[] | null> {
-  const cached = lists.get(id)
-  if (cached) return cached
-  try {
-    const domains = (await readFile(listPath(id), 'utf8')).split('\n').filter(line => line !== '')
-    lists.set(id, domains)
-    return domains
-  }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  }
-}
-
-async function saveList(id: string, domains: string[]): Promise<void> {
-  const path = listPath(id)
-  await mkdir(join(useRuntimeConfig().dataDir, 'blocklists'), { recursive: true })
-  await writeFile(`${path}.tmp`, domains.join('\n') + '\n', { mode: 0o600 })
-  await rename(`${path}.tmp`, path)
-  lists.set(id, domains)
-}
-
-export async function deleteList(id: string): Promise<void> {
-  lists.delete(id)
-  await rm(listPath(id), { force: true })
-}
+export const deleteList = (id: string): Promise<void> => useBlockClient().forget(id)
 
 /** Sends Unbound the difference between what it holds and what should be blocked or allowed. Throws on failure. */
 export async function applyBlocks(): Promise<void> {
-  const state = await useStore().read()
-  const loaded: string[][] = []
-  for (const subscription of state.subscriptions) {
-    const domains = await loadList(subscription.id)
-    if (domains) loaded.push(domains)
-  }
-  await useBlockSync().apply(desiredZones(state.blocked, loaded, state.allowed))
+  const { blocked, allowed, subscriptions } = await useStore().read()
+  await useBlockClient().apply({ manual: blocked, allowed, lists: subscriptions.map(s => s.id) })
 }
 
 /** Same as `applyBlocks`, for API routes: a failure is replayed later by the resolver sync. */
@@ -80,16 +48,14 @@ export function refreshList(id: string, force = false): Promise<RefreshResult> {
     const subscription = (await useStore().read()).subscriptions.find(s => s.id === id)
     if (!subscription) return { subscription: null, changed: false }
 
-    const hasCopy = (await loadList(id)) !== null
-    const outcome = await refreshSubscription(subscription, new Date(), force || !hasCopy)
-    if (outcome.domains) await saveList(id, outcome.domains)
-    const updated = await useStore().updateSubscription(id, outcome.patch)
+    const { patch, changed } = await useBlockClient().refresh(subscription, force)
+    const updated = await useStore().updateSubscription(id, patch)
     if (!updated) {
       // Removed while downloading: do not leave its file behind.
       await deleteList(id)
       return { subscription: null, changed: false }
     }
-    return { subscription: updated, changed: outcome.domains !== null }
+    return { subscription: updated, changed }
   })()
 
   inFlight.set(id, run)

@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import { version } from './package.json'
+import { blocksWorkerPlugin } from './scripts/blocks-worker-plugin'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
@@ -9,6 +10,7 @@ export default defineNuxtConfig({
   modules: ['@nuxt/eslint'],
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
+  nitro: { rollupConfig: { plugins: [blocksWorkerPlugin()] } },
 
   // Each key is overridden by its NUXT_* environment variable (see .env.example).
   runtimeConfig: {

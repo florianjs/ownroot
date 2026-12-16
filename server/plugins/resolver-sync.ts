@@ -14,10 +14,15 @@ export default defineNitroPlugin((nitro) => {
     try {
       const uptime = parseStats(await runControl('stats_noreset'))['time.up'] ?? 0
       if (lastUptime === null || uptime < lastUptime) {
-        await replayRecords(runControl, (await useStore().read()).records)
-        // Unbound's zones are unknown after a restart: read them, then send the difference.
-        useBlockSync().invalidate()
-        await applyBlocks()
+        try {
+          await replayRecords(runControl, (await useStore().read()).records)
+        }
+        finally {
+          // A problem with the records must never leave the server without its blocks.
+          // Unbound's zones are unknown after a restart: read them, then send the difference.
+          await useBlockClient().invalidate()
+          await applyBlocks()
+        }
       }
       lastUptime = uptime
     }

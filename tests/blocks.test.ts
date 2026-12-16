@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BlockSync, desiredZones, diffZones, parseOwnZones, type ZoneType, type Zones } from '../server/lib/blocks'
+import { BATCH_SIZE, BlockSync, desiredZones as zonesFrom, diffZones, mergeLists, parseOwnZones, type ZoneType, type Zones } from '../server/lib/blocks'
 import type { Run } from '../server/lib/rules'
 
 /**
@@ -35,6 +35,9 @@ function fakeUnbound(initial: string[] = []) {
   }
   return { run, commands, blocked, resolves, zones, failOnce: () => { failNext = true } }
 }
+
+const desiredZones = (manual: string[], lists: string[][], allowed: string[] = []): Zones =>
+  zonesFrom(manual, mergeLists(lists, allowed), allowed)
 
 const toObject = (zones: Zones): Record<string, ZoneType> => Object.fromEntries(zones)
 
@@ -173,10 +176,11 @@ describe('BlockSync', () => {
   it('sends big changes in batches', async () => {
     const unbound = fakeUnbound()
     const sync = new BlockSync(unbound.run)
-    const domains = Array.from({ length: 120_000 }, (_, i) => `d${i}.test`)
+    const count = BATCH_SIZE * 2 + 1
+    const domains = Array.from({ length: count }, (_, i) => `d${i}.test`)
     await sync.apply(desiredZones(domains, []))
     expect(unbound.commands).toEqual(['list_local_zones', 'local_zones', 'local_zones', 'local_zones'])
-    expect(unbound.blocked()).toHaveLength(120_000)
+    expect(unbound.blocked()).toHaveLength(count)
 
     await sync.apply(desiredZones([], []))
     expect(unbound.commands.slice(4)).toEqual(['local_zones_remove', 'local_zones_remove', 'local_zones_remove'])

@@ -37,7 +37,8 @@ export function isRecordType(value: unknown): value is RecordType {
 export function normalizeAddress(type: RecordType, input: string): string | null {
   const value = input.trim().toLowerCase()
   if (type === 'A') return isIPv4(value) ? value : null
-  return isIPv6(value) ? value : null
+  // `fe80::1%eth0` is valid for a computer, not in DNS: Unbound refuses it.
+  return isIPv6(value) && !value.includes('%') ? value : null
 }
 
 function normalizeLabel(input: string, maxLength: number): string | null {

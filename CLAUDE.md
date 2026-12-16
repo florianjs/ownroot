@@ -58,7 +58,8 @@ in a Docker volume. `npm run dev` on the host works for UI work, but the resolve
 | `app/` | Pages, layouts, components, composables (client) |
 | `server/lib/` | Pure logic with explicit imports, no Nitro auto-imports: **unit-tested** |
 | `server/utils/` | Nitro glue (runtime config, session, store singleton) |
-| `server/api/` | Admin API, all behind `server/middleware/auth.ts` |
+| `server/workers/blocks.ts` | Worker thread for all blocklist work (`server/lib/block-engine.ts`), so big lists never hold up DNS answers. Bundled by `scripts/blocks-worker-plugin.ts` |
+| `server/api/` | Admin API, all behind `server/middleware/auth.ts`; `body-limit.ts` caps every request body |
 | `server/routes/[token]/dns-query.ts` | DNS over HTTPS endpoint |
 | `server/plugins/resolver-sync.ts` | Replays rules after an Unbound restart |
 | `shared/types/api.ts` | Types shared by client and server |

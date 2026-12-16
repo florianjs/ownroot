@@ -1,4 +1,5 @@
 import type { LocalRecord } from './store'
+import { normalizeAddress } from './validation'
 
 /**
  * Translates saved local records into unbound-control commands. Rules are
@@ -27,7 +28,12 @@ export async function removeRecord(run: Run, removed: LocalRecord, remaining: Lo
   for (const record of remaining.filter(r => r.name === removed.name)) await addRecord(run, record)
 }
 
-/** Replays every saved record in one bulk command. Safe to call repeatedly. */
+/**
+ * Replays every saved record in one bulk command. Safe to call repeatedly.
+ * One line Unbound refuses fails the whole command, so addresses saved before
+ * a check existed are left out.
+ */
 export async function replayRecords(run: Run, records: readonly LocalRecord[]): Promise<void> {
-  if (records.length > 0) await run('local_datas', records.map(dataLine))
+  const valid = records.filter(record => normalizeAddress(record.type, record.value) !== null)
+  if (valid.length > 0) await run('local_datas', valid.map(dataLine))
 }
