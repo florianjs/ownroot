@@ -28,6 +28,11 @@ describe('normalizeAddress', () => {
     expect(normalizeAddress('AAAA', '192.168.1.10')).toBeNull()
     expect(normalizeAddress('A', '192.168.1.10\nflush_zone .')).toBeNull()
   })
+
+  it('rejects an IPv6 address tied to a network interface, which DNS cannot hold', () => {
+    expect(normalizeAddress('AAAA', 'fe80::1%eth0')).toBeNull()
+    expect(normalizeAddress('AAAA', 'fe80::1')).toBe('fe80::1')
+  })
 })
 
 describe('normalizeDeviceName', () => {

@@ -1,4 +1,4 @@
-import { compactDomains } from './blocklist'
+import { compactDomains, compactSet } from './blocklist'
 import type { Run } from './rules'
 
 /**
@@ -24,10 +24,11 @@ function isZoneType(value: string | undefined): value is ZoneType {
 export type Zones = Map<string, ZoneType>
 
 /**
- * Zones per bulk command. Unbound serves one control command at a time, so
- * small batches let other commands (stats, a manual block) pass in between.
+ * Zones per bulk command. The Unbound thread that runs a command answers no
+ * DNS until it is done: small batches keep each pause to a few dozen
+ * milliseconds, and let other commands (stats) pass in between.
  */
-export const BATCH_SIZE = 50_000
+export const BATCH_SIZE = 5_000
 
 function batches<T>(items: readonly T[]): T[][] {
   const result: T[][] = []
@@ -38,7 +39,7 @@ function batches<T>(items: readonly T[]): T[][] {
 export const zoneLine = (domain: string, type: ZoneType = 'always_nxdomain'): string => `${domain}. ${type}`
 
 /** The name itself or its nearest parent found in `set`, or null. Never matches a top-level domain alone. */
-function coveringName(domain: string, set: ReadonlySet<string>, includeSelf: boolean): string | null {
+function coveringName(domain: string, set: { has: (name: string) => boolean }, includeSelf: boolean): string | null {
   if (includeSelf && set.has(domain)) return domain
   let dot = domain.indexOf('.')
   while (dot !== -1) {
@@ -50,34 +51,44 @@ function coveringName(domain: string, set: ReadonlySet<string>, includeSelf: boo
   return null
 }
 
-export function desiredZones(
-  manual: readonly string[],
-  lists: Iterable<readonly string[]>,
-  allowed: readonly string[] = [],
-): Zones {
+/**
+ * What subscribed lists block once merged: without allowed names, without
+ * subdomains of another entry. The slow part with big lists, and manual
+ * blocks do not change it: keep the result between two calls.
+ */
+export function mergeLists(lists: Iterable<readonly string[]>, allowed: readonly string[] = []): Set<string> {
   const allowedSet = new Set(allowed)
   function* blockable(): Generator<string> {
-    yield* manual
     for (const list of lists) {
-      for (const domain of list) if (coveringName(domain, allowedSet, true) === null) yield domain
+      for (const domain of list) if (allowedSet.size === 0 || coveringName(domain, allowedSet, true) === null) yield domain
     }
   }
+  return compactSet(blockable())
+}
 
-  const blocked = compactDomains(blockable())
-  const zones: Zones = new Map(blocked.map(domain => [domain, 'always_nxdomain']))
-
-  const blockedSet = new Set(blocked)
+/** Every zone Unbound should hold: merged lists (from `mergeLists`), manual blocks and allowed names. */
+export function desiredZones(
+  manual: readonly string[],
+  merged: ReadonlySet<string>,
+  allowed: readonly string[] = [],
+): Zones {
   const manualSet = new Set(manual)
-  for (const domain of compactDomains(allowed)) {
-    if (coveringName(domain, manualSet, true) !== null) continue
-    if (coveringName(domain, blockedSet, false) !== null) zones.set(domain, 'always_transparent')
+  const zones: Zones = new Map()
+  for (const domain of merged) {
+    if (manualSet.size === 0 || coveringName(domain, manualSet, false) === null) zones.set(domain, 'always_nxdomain')
   }
+  for (const domain of manualSet) {
+    if (coveringName(domain, manualSet, false) === null && coveringName(domain, merged, false) === null) zones.set(domain, 'always_nxdomain')
+  }
+
+  const transparent = new Set(compactDomains(allowed).filter(domain =>
+    coveringName(domain, manualSet, true) === null && coveringName(domain, zones, false) !== null))
+  for (const domain of transparent) zones.set(domain, 'always_transparent')
 
   // A manual block dropped as a subdomain of a list entry must come back when
   // an allowed zone now sits between them.
-  const transparent = new Set([...zones].filter(([, type]) => type === 'always_transparent').map(([domain]) => domain))
   if (transparent.size > 0) {
-    for (const domain of manual) {
+    for (const domain of manualSet) {
       if (!zones.has(domain) && coveringName(domain, transparent, false) !== null) zones.set(domain, 'always_nxdomain')
     }
   }

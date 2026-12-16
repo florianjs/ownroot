@@ -11,6 +11,10 @@
 
 {$NUXT_DOMAIN} {
 	encode zstd gzip
+	# DNS messages and dashboard forms are small. The app has the same limit.
+	request_body {
+		max_size 128KiB
+	}
 	reverse_proxy app:3000
 
 	header {

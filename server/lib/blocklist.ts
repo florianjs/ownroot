@@ -80,7 +80,7 @@ function parseLine(line: string): string[] | null {
  * Keeps only the shortest names: blocking `example.com` already blocks
  * `ads.example.com` (`always_nxdomain` covers subdomains).
  */
-export function compactDomains(domains: Iterable<string>): string[] {
+export function compactSet(domains: Iterable<string>): Set<string> {
   // Shortest names first, so a parent is always kept before its subdomains are checked.
   const byDepth: string[][] = []
   for (const domain of new Set(domains)) {
@@ -103,8 +103,11 @@ export function compactDomains(domains: Iterable<string>): string[] {
       if (!covered) kept.add(domain)
     }
   }
-  return [...kept].sort()
+  return kept
 }
+
+/** Same as `compactSet`, sorted. */
+export const compactDomains = (domains: Iterable<string>): string[] => [...compactSet(domains)].sort()
 
 export function parseBlocklist(text: string): ParsedBlocklist {
   const found: string[] = []
