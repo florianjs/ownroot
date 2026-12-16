@@ -203,5 +203,7 @@ describe('AuthStore', () => {
     await expect(new AuthStore(path).read()).rejects.toThrow(/Unknown/)
     await writeFile(path, 'not json')
     await expect(new AuthStore(path).read()).rejects.toThrow()
+    // A failure other than "no such file": the path is a folder.
+    await expect(new AuthStore(tmpdir()).read()).rejects.toThrow(/EISDIR/)
   })
 })

@@ -11,8 +11,15 @@ function useAuthStore(): AuthStore {
   return store
 }
 
+/** Throws when the file exists but cannot be used: nobody signs in, and the wizard stays closed. Tried again each time. */
 export async function readAuthSettings(): Promise<AuthSettings> {
-  cached ??= await useAuthStore().read()
+  try {
+    cached ??= await useAuthStore().read()
+  }
+  catch (error) {
+    const reason = (error as NodeJS.ErrnoException).code ?? 'damaged file'
+    throw createError({ statusCode: 503, message: `The sign-in settings (auth.json on the data volume) cannot be read: ${reason}. DNS keeps working.` })
+  }
   return cached
 }
 

@@ -313,7 +313,10 @@ export class AuthStore {
     try {
       raw = await readFile(this.path, 'utf8')
     }
-    catch {
+    catch (error) {
+      // Only a missing file means "not set up yet". Any other failure (permissions,
+      // disk) must not reopen the wizard on a server that has an admin.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       return emptyAuthSettings()
     }
     const parsed = JSON.parse(raw) as Partial<AuthSettings>
