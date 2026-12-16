@@ -19,11 +19,13 @@ export function findBySecret<T>(entries: T[], secret: string, read: (entry: T) =
 /** Fixed-window limiter for login attempts, kept in memory. */
 export class RateLimiter {
   private readonly attempts = new Map<string, { count: number, resetAt: number }>()
+  private prunedAt = 0
 
   constructor(private readonly limit: number, private readonly windowMs: number) {}
 
   /** Records one attempt and returns false once the key is over the limit. */
   allow(key: string, now: number = Date.now()): boolean {
+    if (now - this.prunedAt >= this.windowMs) this.prune(now)
     const entry = this.attempts.get(key)
     if (!entry || entry.resetAt <= now) {
       this.attempts.set(key, { count: 1, resetAt: now + this.windowMs })
@@ -31,6 +33,17 @@ export class RateLimiter {
     }
     entry.count += 1
     return entry.count <= this.limit
+  }
+
+  /** Keys held in memory. */
+  get size(): number {
+    return this.attempts.size
+  }
+
+  /** Forgets keys whose window is over, so addresses do not stay in memory. */
+  private prune(now: number): void {
+    this.prunedAt = now
+    for (const [key, entry] of this.attempts) if (entry.resetAt <= now) this.attempts.delete(key)
   }
 
   reset(key: string): void {
