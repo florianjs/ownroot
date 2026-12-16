@@ -1,0 +1,13 @@
+# End-to-end tests: a throwaway stack next to your dev stack, run by scripts/e2e.sh.
+#   docker compose -p ownroot-e2e -f compose.yaml -f compose.e2e.yaml up -d --build --wait
+# Production image, its own volumes (wiped after each run), dashboard on http://127.0.0.1:3100.
+# Every value here is a test value, not a secret.
+services:
+  app:
+    environment:
+      NUXT_MODE: public
+      NUXT_DOMAIN: dns.example.test
+      NUXT_SETUP_CODE: E2E0-AAAA-0000
+      NUXT_UPDATE_CHECK: "false"
+    ports:
+      - "127.0.0.1:3100:3000"
