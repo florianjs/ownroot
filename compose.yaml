@@ -24,6 +24,8 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    # Safety net for the rest of the server. Blocklists of 1.3 million domains use about 750 MB.
+    mem_limit: ${OWNROOT_APP_MEMORY:-2g}
     depends_on:
       unbound:
         condition: service_healthy
