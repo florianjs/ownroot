@@ -33,7 +33,16 @@ npm run check       # lint + typecheck + test, run before considering work done
 npm run build       # production build
 
 scripts/init.sh dev && docker compose up --build   # dev server + real Unbound, http://localhost:3000
+
+npm run test:e2e    # Playwright user journeys, one video each (scripts/e2e.sh)
 ```
+
+E2E tests (`e2e/`, `playwright.config.ts`) run against a throwaway stack: project `ownroot-e2e`,
+`compose.yaml` + `compose.e2e.yaml`, production image, fresh volumes, http://127.0.0.1:3100. It never
+reads `.env` and never touches the dev stack. `setup.spec.ts` runs the wizard first and saves the
+signed-in session for the other tests, which run one at a time. Videos, traces and `report.json` go to
+`e2e-results/` (gitignored). `E2E_KEEP=1 npm run test:e2e` leaves the stack up. Needs Docker, Chromium
+(`npx playwright install chromium`) and internet access (Unbound recursion, the blocklist test).
 
 The dev server runs in a container because the app reaches Unbound through a unix socket stored
 in a Docker volume. `npm run dev` on the host works for UI work, but the resolver shows as unreachable.
@@ -50,6 +59,7 @@ in a Docker volume. `npm run dev` on the host works for UI work, but the resolve
 | `server/plugins/resolver-sync.ts` | Replays rules after an Unbound restart |
 | `shared/types/api.ts` | Types shared by client and server |
 | `tests/` | Vitest unit tests |
+| `e2e/` | Playwright end-to-end tests of the user journeys |
 | `docker/` | Unbound image and config, Caddyfile |
 
 ## Invariants (do not break)
