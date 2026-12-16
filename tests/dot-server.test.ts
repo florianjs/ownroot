@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect, type TLSSocket } from 'node:tls'
-import type { AddressInfo } from 'node:net'
+import { connect as connectTcp, type AddressInfo, type Socket } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { FrameReader, createDotLabel, frame } from '../server/lib/dot'
 import { createDotServer, type DotClient, type DotServer } from '../server/lib/dot-server'
@@ -98,5 +98,28 @@ describe('DNS over TLS server', () => {
     const port = await start()
     const notQuery = echo(query(1))
     expect(await exchange(await open(port, DOMAIN), [notQuery], 1)).toEqual({ answers: [], closed: true })
+  })
+
+  it('refuses more connections than one address may hold, and frees the place after', async () => {
+    const port = await start({ maxConnectionsPerAddress: 2 })
+    const first = await open(port, DOMAIN)
+    const second = await open(port, DOMAIN)
+    await expect(open(port, DOMAIN)).rejects.toThrow()
+
+    first.destroy()
+    await expect.poll(() => open(port, DOMAIN).then((socket) => {
+      socket.destroy()
+      return 'open'
+    }, () => 'refused')).toBe('open')
+    second.destroy()
+  })
+
+  it('closes a connection that never starts its TLS handshake', async () => {
+    const port = await start({ handshakeTimeoutMs: 50 })
+    const silent: Socket = connectTcp(port, '127.0.0.1')
+    silent.on('error', () => undefined)
+    silent.resume()
+    await new Promise<void>(resolve => silent.once('close', () => resolve()))
+    expect(silent.destroyed).toBe(true)
   })
 })
