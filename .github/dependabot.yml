@@ -23,9 +23,16 @@ updates:
     directories: [/, /docker/unbound]
     schedule:
       interval: weekly
+    ignore:
+      # Node majors are picked by hand: LTS (even) releases only, CI and Dockerfile together.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
 
   # caddy:2-alpine in compose.public.yaml.
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
