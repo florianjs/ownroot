@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CloudflareDns, DnsApiError, certificateNames, needsRenewal, readCertificate, zoneCandidates } from '../server/lib/certificate'
+import { CloudflareDns, DnsApiError, certificateNames, isUsable, needsRenewal, readCertificate, zoneCandidates } from '../server/lib/certificate'
 
 const PEM = readFileSync(join(__dirname, 'fixtures', 'dot-test.pem'), 'utf8')
 const DAY = 24 * 60 * 60 * 1000
@@ -22,6 +22,14 @@ describe('certificate checks', () => {
     expect(needsRenewal(facts, wanted, expiry - 31 * DAY)).toBe(false)
     expect(needsRenewal(facts, wanted, expiry - 29 * DAY)).toBe(true)
     expect(needsRenewal(facts, certificateNames('other.example.com'), expiry - 60 * DAY)).toBe(true)
+  })
+
+  it('keeps a certificate in use until it expires, when a renewal fails', () => {
+    const expiry = facts.notAfter.getTime()
+    expect(isUsable(facts, wanted, expiry - DAY)).toBe(true)
+    expect(isUsable(facts, wanted, expiry + DAY)).toBe(false)
+    expect(isUsable(facts, certificateNames('other.example.com'), expiry - DAY)).toBe(false)
+    expect(isUsable(null, wanted)).toBe(false)
   })
 })
 

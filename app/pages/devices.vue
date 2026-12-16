@@ -223,6 +223,9 @@ onMounted(() => void load())
         <p v-if="overview.dot.state === 'error'" role="alert" class="feedback mx-5 mb-5 sm:mx-7">
           DNS over TLS is not working yet: {{ overview.dot.message }}. Android hostnames will work once this is fixed. ownroot tries again every hour.
         </p>
+        <p v-else-if="overview.dot.state === 'ready' && overview.dot.message" role="alert" class="feedback mx-5 mb-5 sm:mx-7">
+          {{ overview.dot.message }}. Android hostnames work until the current certificate expires{{ overview.dot.expiresAt ? ` on ${new Date(overview.dot.expiresAt).toLocaleDateString()}` : '' }}. ownroot tries again every hour.
+        </p>
         <h2 class="section-title border-t border-line px-5 py-5 sm:px-7">
           <AppIcon name="devices" /> Your devices <span class="count">{{ devices.length }}</span>
         </h2>
