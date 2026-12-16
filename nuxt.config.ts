@@ -11,6 +11,17 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
   nitro: { rollupConfig: { plugins: [blocksWorkerPlugin()] } },
+  // On every answer, files included. LAN mode has no Caddy in front to add them.
+  // The Content-Security-Policy comes from server/plugins/page-policy.ts.
+  routeRules: {
+    '/**': {
+      headers: {
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'DENY',
+        'referrer-policy': 'no-referrer',
+      },
+    },
+  },
 
   // Each key is overridden by its NUXT_* environment variable (see .env.example).
   runtimeConfig: {
