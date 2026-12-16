@@ -29,7 +29,11 @@ export default defineNitroPlugin((nitro) => {
         dot.setCertificate(pair.key, pair.cert)
       }
       dotStatus.state = 'ready'
-      dotStatus.message = null
+      dotStatus.message = pair.renewalError && `The certificate could not be renewed: ${pair.renewalError}`
+      if (pair.renewalError) {
+        console.error(`DNS over TLS: ${dotStatus.message}`)
+        next = RETRY_AFTER_ERROR_MS
+      }
     }
     catch (error) {
       dotStatus.state = 'error'

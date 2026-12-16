@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as acme from 'acme-client'
 import { findBySecret } from '../lib/auth'
-import { CloudflareDns, certificateNames, needsRenewal, readCertificate } from '../lib/certificate'
+import { CloudflareDns, certificateNames, isUsable, needsRenewal, readCertificate } from '../lib/certificate'
 import { RCODE_REFUSED, RCODE_SERVFAIL, errorAnswer } from '../lib/dns-wire'
 import { dotHostFor } from '../lib/dot'
 import type { DotClient } from '../lib/dot-server'
@@ -89,19 +89,29 @@ async function orderCertificate(domain: string): Promise<CertificatePair> {
 
 /**
  * The saved certificate, renewed first when it is missing, expires within
- * 30 days or does not cover the domain. `renewed` says a new one was issued.
+ * 30 days or does not cover the domain. When the renewal fails, a saved
+ * certificate that still works is kept and `renewalError` says why.
  */
-export async function ensureDotCertificate(): Promise<CertificatePair & { renewed: boolean }> {
-  const { domain } = useRuntimeConfig()
+export async function ensureDotCertificate(): Promise<CertificatePair & { renewed: boolean, renewalError: string | null }> {
+  const names = certificateNames(useRuntimeConfig().domain)
   const dir = directory()
   const [key, cert] = await Promise.all([readOptional(join(dir, 'cert.key')), readOptional(join(dir, 'cert.pem'))])
   const saved = key && cert ? { key, cert } : null
+  const facts = saved && readCertificate(saved.cert)
+
   let pair = saved
-  if (!saved || needsRenewal(readCertificate(saved.cert), certificateNames(domain))) {
-    pair = await orderCertificate(domain)
+  let renewalError: string | null = null
+  if (!saved || needsRenewal(facts, names)) {
+    try {
+      pair = await orderCertificate(useRuntimeConfig().domain)
+    }
+    catch (error) {
+      if (!isUsable(facts, names)) throw error
+      renewalError = error instanceof Error ? error.message : 'unknown error'
+    }
   }
   dotStatus.expiresAt = readCertificate(pair!.cert)?.notAfter.toISOString() ?? null
-  return { ...pair!, renewed: pair !== saved }
+  return { ...pair!, renewed: pair !== saved, renewalError }
 }
 
 function findDevice(devices: Device[], label: string): Device | null {

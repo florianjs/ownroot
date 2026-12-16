@@ -180,7 +180,7 @@ export interface PublicResolverView {
 /** DNS over TLS (Android private DNS). Off without a DNS API token. */
 export interface DotStatus {
   state: 'off' | 'starting' | 'ready' | 'error'
-  /** Why it failed, in words the dashboard can show. */
+  /** Why it failed, or why the certificate was not renewed while 'ready', in words the dashboard can show. */
   message: string | null
   /** Certificate expiry, ISO date. */
   expiresAt: string | null

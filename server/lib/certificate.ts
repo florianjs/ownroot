@@ -39,6 +39,11 @@ export function needsRenewal(facts: CertificateFacts | null, wanted: string[], n
   return facts.notAfter.getTime() - now < RENEW_BEFORE_DAYS * DAY_MS
 }
 
+/** True when the certificate covers every name and has not expired: good enough while a renewal fails. */
+export function isUsable(facts: CertificateFacts | null, wanted: string[], now: number = Date.now()): boolean {
+  return facts !== null && wanted.every(name => facts.names.includes(name.toLowerCase())) && facts.notAfter.getTime() > now
+}
+
 /** Zones that may hold `name`, longest first: a.b.example.com → a.b.example.com, b.example.com, example.com. */
 export function zoneCandidates(name: string): string[] {
   const labels = name.toLowerCase().replace(/^\*\./, '').split('.')

@@ -85,6 +85,7 @@ These are the product. A change that weakens one needs an explicit decision from
    release twice a day; `NUXT_UPDATE_CHECK=false` turns it off), and DNS over TLS when `NUXT_DOT_CLOUDFLARE_TOKEN`
    is set (the server talks to Let's Encrypt and the Cloudflare DNS API for its wildcard certificate).
    Nothing else, and never from the browser on page load.
+   The browser enforces it too: `server/lib/page-policy.ts` builds the Content-Security-Policy.
 5. **Unbound stays the resolver.** Do not implement DNS recursion or DNSSEC validation in app code.
 6. **Device tokens are secrets.** Compare with `findBySecret` / `safeEqual` (constant time); never log them.
    The open resolver is the only DNS endpoint without a token; it must stay off until the admin turns it on.

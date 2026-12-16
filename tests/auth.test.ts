@@ -30,6 +30,14 @@ describe('RateLimiter', () => {
     expect(limiter.allow('ip', 1000)).toBe(true)
   })
 
+  it('forgets addresses whose window is over', () => {
+    const limiter = new RateLimiter(2, 1000)
+    for (let i = 0; i < 100; i++) limiter.allow(`ip${i}`, 5000)
+    expect(limiter.size).toBe(100)
+    limiter.allow('late', 6000)
+    expect(limiter.size).toBe(1)
+  })
+
   it('forgets a key on reset', () => {
     const limiter = new RateLimiter(1, 1000)
     limiter.allow('ip', 0)
