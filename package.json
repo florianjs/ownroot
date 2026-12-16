@@ -1,6 +1,6 @@
 {
   "name": "ownroot",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Your own recursive DNS resolver, with a dashboard. Self-hosted on a VPS or a NAS.",
