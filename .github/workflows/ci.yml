@@ -62,3 +62,26 @@ jobs:
             echo "compose.yaml + compose.$overlay.yaml"
             docker compose -f compose.yaml -f "compose.$overlay.yaml" config -q
           done
+
+  e2e:
+    name: End-to-end tests (Playwright)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Throwaway stack on port 3100 (compose.e2e.yaml), torn down at the end.
+      - run: npm run test:e2e
+      - name: Videos and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: e2e-results/
+          retention-days: 14
