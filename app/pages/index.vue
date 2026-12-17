@@ -16,7 +16,9 @@ const summary = computed(() => overview.value?.resolver.reachable ? overview.val
 const answers = computed(() => {
   const s = summary.value
   if (!s) return []
+  const blocked = overview.value?.blockedAnswers
   return [
+    ...(blocked == null ? [] : [{ label: 'Blocked: ads, trackers and bad sites', count: blocked }]),
     { label: 'Verified by DNSSEC', count: s.dnssecSecure },
     { label: 'Rejected by DNSSEC', count: s.dnssecBogus },
     { label: 'Name not found', count: s.nxdomain },

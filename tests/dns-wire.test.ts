@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeBase64Url, isPlausibleQuery, isTruncated, minTtl, readId, withId } from '../server/lib/dns-wire'
+import { decodeBase64Url, isBlockedAnswer, isPlausibleQuery, isTruncated, minTtl, readId, withId } from '../server/lib/dns-wire'
 
 /** Query for `example.com A`, ID 0x1234, recursion desired. */
 const QUERY = Uint8Array.from([
@@ -70,5 +70,30 @@ describe('decodeBase64Url', () => {
     expect(decodeBase64Url('AAAA==')).toBeNull()
     expect(decodeBase64Url('ab+/')).toBeNull()
     expect(decodeBase64Url('')).toBeNull()
+  })
+})
+
+describe('isBlockedAnswer', () => {
+  // Flags: QR, AA, RD, RA, NXDOMAIN, as Unbound answers an always_nxdomain zone.
+  const BLOCKED_FLAGS = 0x8583
+
+  it('spots the answer of a blocked name', () => {
+    expect(isBlockedAnswer(answer([], BLOCKED_FLAGS))).toBe(true)
+  })
+
+  it('ignores a real not found, which carries the zone SOA and no AA flag', () => {
+    const notFound = answer([900], 0x8183)
+    notFound.set([0, 0, 0, 1], 6) // the record is in the authority section
+    expect(isBlockedAnswer(notFound)).toBe(false)
+    const withAa = answer([900], BLOCKED_FLAGS)
+    withAa.set([0, 0, 0, 1], 6) // built-in zones such as .invalid: AA, but a SOA
+    expect(isBlockedAnswer(withAa)).toBe(false)
+  })
+
+  it('ignores normal answers, queries and short messages', () => {
+    expect(isBlockedAnswer(answer([60]))).toBe(false)
+    expect(isBlockedAnswer(answer([], 0x8580))).toBe(false)
+    expect(isBlockedAnswer(QUERY)).toBe(false)
+    expect(isBlockedAnswer(QUERY.subarray(0, 8))).toBe(false)
   })
 })

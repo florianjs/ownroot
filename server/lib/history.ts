@@ -22,12 +22,19 @@ export const COUNTER_KEYS = {
   bogus: 'num.answer.bogus',
 } as const
 
-export type CounterName = keyof typeof COUNTER_KEYS
+type UnboundCounterName = keyof typeof COUNTER_KEYS
+/**
+ * `blocked` comes from the app, not from Unbound: answers stopped by a block or
+ * a list over DoH and DoT (Unbound has no counter for them). It restarts with
+ * the app, separately from Unbound's counters.
+ */
+export type CounterName = UnboundCounterName | 'blocked'
 export type Counters = Record<CounterName, number>
-const COUNTER_NAMES = Object.keys(COUNTER_KEYS) as CounterName[]
+const UNBOUND_COUNTER_NAMES = Object.keys(COUNTER_KEYS) as UnboundCounterName[]
+const COUNTER_NAMES: CounterName[] = [...UNBOUND_COUNTER_NAMES, 'blocked']
 
 function emptyCounters(): Counters {
-  return { queries: 0, cacheHits: 0, cacheMisses: 0, stale: 0, prefetches: 0, recursions: 0, nxdomain: 0, servfail: 0, secure: 0, bogus: 0 }
+  return { queries: 0, cacheHits: 0, cacheMisses: 0, stale: 0, prefetches: 0, recursions: 0, nxdomain: 0, servfail: 0, secure: 0, bogus: 0, blocked: 0 }
 }
 
 export const MINUTE = 60
@@ -86,9 +93,11 @@ const RANGES: Record<HistoryRange, { seconds: number, step: number, source: 'min
   '30d': { seconds: 30 * 24 * HOUR, step: 4 * HOUR, source: 'hours' },
 }
 
-export function sampleFromStats(stats: UnboundStats, at: number): Sample {
+/** `blocked` is the app's own total of blocked answers since it started. */
+export function sampleFromStats(stats: UnboundStats, at: number, blocked = 0): Sample {
   const counters = emptyCounters()
-  for (const name of COUNTER_NAMES) counters[name] = stats[COUNTER_KEYS[name]] ?? 0
+  for (const name of UNBOUND_COUNTER_NAMES) counters[name] = stats[COUNTER_KEYS[name]] ?? 0
+  counters.blocked = blocked
   const average = stats['total.recursion.time.avg'] ?? 0
   return {
     at,
@@ -126,13 +135,16 @@ function close(period: OpenPeriod): HistoryPoint {
 
 /**
  * Difference between two samples. After a restart (uptime or a counter went
- * down), the new sample already counts everything since the restart.
+ * down), the new sample already counts everything since the restart. The app's
+ * `blocked` counter restarts with the app, so it is judged on its own.
  */
 export function deltaBetween(previous: Sample, current: Sample, t: number): OpenPeriod {
   const restarted = current.uptimeSeconds < previous.uptimeSeconds
-    || COUNTER_NAMES.some(name => current.counters[name] < previous.counters[name])
+    || UNBOUND_COUNTER_NAMES.some(name => current.counters[name] < previous.counters[name])
   const delta = openPeriod(t)
-  for (const name of COUNTER_NAMES) delta[name] = restarted ? current.counters[name] : current.counters[name] - previous.counters[name]
+  for (const name of UNBOUND_COUNTER_NAMES) delta[name] = restarted ? current.counters[name] : current.counters[name] - previous.counters[name]
+  const blockedBefore = previous.counters.blocked ?? 0
+  delta.blocked = current.counters.blocked < blockedBefore ? current.counters.blocked : current.counters.blocked - blockedBefore
   delta.recursionMs = Math.max(0, restarted ? current.recursionMs : current.recursionMs - previous.recursionMs)
   delta.histogram = current.histogram.map((bucket) => {
     const before = restarted ? 0 : previous.histogram.find(b => b.upperSeconds === bucket.upperSeconds)?.count ?? 0
@@ -172,6 +184,10 @@ export class History {
 
   constructor(state?: HistoryState | null) {
     this.state = state?.version === 1 ? state : { version: 1, minutes: [], hours: [], openHour: null, last: null }
+    // History saved before the blocked counter existed: count 0 for those periods.
+    for (const counters of [...this.state.minutes, ...this.state.hours, this.state.openHour, this.state.last?.counters]) {
+      if (counters) counters.blocked ??= 0
+    }
   }
 
   toJSON(): HistoryState {

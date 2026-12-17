@@ -44,7 +44,7 @@ const perMinute = (value: number): number => value / ((history.value?.step ?? 60
 const series = (pick: (p: StatsPoint) => number | null): (number | null)[] => points.value.map(pick)
 
 const totals = computed(() => {
-  const sum = (key: 'queries' | 'cacheHits' | 'stale' | 'servfail' | 'recursions' | 'recursionMs'): number => points.value.reduce((total, p) => total + p[key], 0)
+  const sum = (key: 'queries' | 'cacheHits' | 'stale' | 'servfail' | 'recursions' | 'recursionMs' | 'blocked'): number => points.value.reduce((total, p) => total + p[key], 0)
   const queries = sum('queries')
   const recursions = sum('recursions')
   return {
@@ -53,6 +53,7 @@ const totals = computed(() => {
     averageMs: recursions > 0 ? Math.round(sum('recursionMs') / recursions) : null,
     stale: sum('stale'),
     servfail: sum('servfail'),
+    blocked: sum('blocked'),
   }
 })
 
@@ -66,6 +67,9 @@ const cacheRate = computed<ChartSeries[]>(() => [
 const lookupTime = computed<ChartSeries[]>(() => [
   { key: 'median', label: 'Median', color: COLORS.first, values: series(p => p.medianMs) },
   { key: 'p95', label: '95% under', color: COLORS.second, values: series(p => p.p95Ms) },
+])
+const blocked = computed<ChartSeries[]>(() => [
+  { key: 'blocked', label: 'Blocked', color: COLORS.first, values: series(p => perMinute(p.blocked)) },
 ])
 const problems = computed<ChartSeries[]>(() => [
   { key: 'nxdomain', label: 'Name not found or blocked', color: COLORS.first, values: series(p => perMinute(p.nxdomain)) },
@@ -183,6 +187,16 @@ const ms = (value: number): string => `${formatCount(value)} ms`
           <TimeChart label="Lookup time in milliseconds, median and 95th percentile" :times="times" :from="history.from" :to="history.now" :step="history.step" :series="lookupTime" :format="ms" :axis-format="value => formatCount(value)" />
         </section>
       </div>
+
+      <section v-if="history.blockedCounted" class="sheet panel" aria-labelledby="blocked-title">
+        <h2 id="blocked-title" class="section-title">
+          <AppIcon name="shield" /> Blocked: ads, trackers and bad sites
+        </h2>
+        <p class="description mb-5">
+          {{ formatCount(totals.blocked) }} answers stopped by your blocks and lists in this period, counted on queries over DNS over HTTPS and DNS over TLS.
+        </p>
+        <TimeChart label="Blocked answers per minute" :times="times" :from="history.from" :to="history.now" :step="history.step" :series="blocked" :format="rate" :axis-format="formatCompact" />
+      </section>
 
       <section class="sheet panel" aria-labelledby="problems-title">
         <h2 id="problems-title" class="section-title">

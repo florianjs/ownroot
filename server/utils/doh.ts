@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { DNS_MAX_MESSAGE_LENGTH, decodeBase64Url, isPlausibleQuery, minTtl, refusedAnswer } from '../lib/dns-wire'
+import { DNS_MAX_MESSAGE_LENGTH, decodeBase64Url, isBlockedAnswer, isPlausibleQuery, minTtl, refusedAnswer } from '../lib/dns-wire'
 import { ClientBuckets, judgePublicQuery } from '../lib/public-resolver'
 import type { State } from '../lib/store'
 import { resolveWire } from '../lib/upstream'
@@ -26,10 +26,19 @@ export async function readDohQuery(event: H3Event, maxLength: number = DNS_MAX_M
   return query
 }
 
+/**
+ * Answers stopped by a block or a list since the app started, over DoH and DoT.
+ * A single number: never the name, the device or the time of a query (invariant 1).
+ * Queries sent to Unbound on port 53 (LAN mode) do not pass through the app and are not counted.
+ */
+export const blockedAnswers = { count: 0 }
+
 /** Sends the query to Unbound and returns its answer. Rejects when Unbound does not answer. */
-export function askUnbound(query: Uint8Array): Promise<Uint8Array> {
+export async function askUnbound(query: Uint8Array): Promise<Uint8Array> {
   const { unboundHost, unboundPort } = useRuntimeConfig()
-  return resolveWire(query, { host: unboundHost, port: Number(unboundPort) })
+  const answer = await resolveWire(query, { host: unboundHost, port: Number(unboundPort) })
+  if (isBlockedAnswer(answer)) blockedAnswers.count += 1
+  return answer
 }
 
 /** Same as `askUnbound`, with a 502 for DoH when Unbound does not answer. */

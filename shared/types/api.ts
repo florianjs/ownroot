@@ -26,6 +26,11 @@ export interface Overview {
   resolver: { reachable: true, summary: ResolverSummary } | { reachable: false }
   counts: { devices: number, blocked: number, records: number }
   dot: DotStatus
+  /**
+   * DoH and DoT answers stopped by a block or a list since the app started.
+   * Null in LAN mode: devices ask Unbound on port 53 directly and the app cannot count them.
+   */
+  blockedAnswers: number | null
 }
 
 export interface DeviceView {
@@ -108,6 +113,8 @@ export interface StatsPoint {
   servfail: number
   secure: number
   bogus: number
+  /** DoH and DoT answers stopped by a block or a list (counted by the app, public mode only). */
+  blocked: number
   /** Total recursion time in the period, in milliseconds. */
   recursionMs: number
   medianMs: number | null
@@ -121,6 +128,8 @@ export interface StatsHistory {
   /** Start of the first period of the range and current time, Unix seconds. */
   from: number
   now: number
+  /** False in LAN mode, where blocked answers cannot be counted (see `StatsPoint.blocked`). */
+  blockedCounted: boolean
   /** Oldest first. Periods without data (app or resolver down) are absent. */
   points: StatsPoint[]
 }
