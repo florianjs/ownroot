@@ -210,6 +210,12 @@ npm run check   # all three
 - Desktop app wrapping the dashboard, for people who run several resolvers
 - Cloudflare: a Worker cannot run a recursive resolver, and one that forwards to 1.1.1.1 is not your own resolver. A container-based deployment is being looked at.
 
+## Acknowledgments
+
+- [HaGeZi DNS blocklists](https://github.com/hagezi/dns-blocklists): several of the blocklists offered in the dashboard.
+
 ## License
 
 [MIT](LICENSE)
+
+[![GAFAM poster by La Quadrature du Net](https://ptrace.gafam.info/unofficial/img/color/lqdn-gafam-poster-en-color-5x1-2560x.png)](https://gafam.info/)
