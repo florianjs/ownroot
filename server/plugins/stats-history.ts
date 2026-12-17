@@ -15,7 +15,7 @@ export default defineNitroPlugin((nitro) => {
     try {
       const stats = parseStats(await runControl('stats_noreset'))
       const history = await useHistory()
-      history.record(sampleFromStats(stats, Math.floor(Date.now() / 1000)))
+      history.record(sampleFromStats(stats, Math.floor(Date.now() / 1000), blockedAnswers.count))
       samples++
       if (samples % SAVE_EVERY_SAMPLES === 0) await saveHistory()
     }

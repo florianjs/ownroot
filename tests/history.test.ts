@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { History, deltaBetween, isHistoryRange, regroup, sampleFromStats, type HistoryPoint, type Sample } from '../server/lib/history'
+import { History, deltaBetween, isHistoryRange, regroup, sampleFromStats, type HistoryPoint, type HistoryState, type Sample } from '../server/lib/history'
 
 const T0 = 1_797_336_000 // 2026-12-15 10:00:00 UTC, start of an hour
 
@@ -36,6 +36,38 @@ describe('deltaBetween', () => {
   it('counts from zero after a resolver restart', () => {
     const delta = deltaBetween(sample(T0, { up: 5000, queries: 900 }), sample(T0 + 60, { up: 30, queries: 12 }), T0)
     expect(delta.queries).toBe(12)
+  })
+})
+
+describe('blocked answers', () => {
+  it('takes the app counter as is and subtracts the previous sample', () => {
+    const before = sampleFromStats({ 'time.up': 100, 'total.num.queries': 10 }, T0, 4)
+    const after = sampleFromStats({ 'time.up': 160, 'total.num.queries': 30 }, T0 + 60, 9)
+    expect(before.counters.blocked).toBe(4)
+    expect(deltaBetween(before, after, T0).blocked).toBe(5)
+  })
+
+  it('restarts with the app without resetting Unbound counters', () => {
+    const before = sampleFromStats({ 'time.up': 100, 'total.num.queries': 10 }, T0, 40)
+    const after = sampleFromStats({ 'time.up': 160, 'total.num.queries': 30 }, T0 + 60, 3)
+    const delta = deltaBetween(before, after, T0)
+    expect(delta.blocked).toBe(3)
+    expect(delta.queries).toBe(20)
+  })
+
+  it('reads history saved before the counter existed as zero', () => {
+    const history = new History()
+    history.record(sample(T0, { up: 100, queries: 0 }))
+    history.record(sample(T0 + 60, { up: 160, queries: 20 }))
+    const saved = JSON.parse(JSON.stringify(history)) as HistoryState
+    for (const point of saved.minutes) delete (point as Partial<HistoryPoint>).blocked
+    delete (saved.last!.counters as Partial<Sample['counters']>).blocked
+    delete (saved.openHour as Partial<HistoryPoint> | null)?.blocked
+
+    const loaded = new History(saved)
+    loaded.record(sampleFromStats({ 'time.up': 220, 'total.num.queries': 30 }, T0 + 120, 2))
+    expect(loaded.points('1h', T0 + 180).points.map(p => p.blocked)).toEqual([0, 2])
+    expect(loaded.points('7d', T0 + 180).points.map(p => p.blocked)).toEqual([2])
   })
 })
 

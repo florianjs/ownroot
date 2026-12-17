@@ -85,7 +85,24 @@ export function questionCount(message: Uint8Array): number {
 }
 
 export const RCODE_SERVFAIL = 2
+export const RCODE_NXDOMAIN = 3
 export const RCODE_REFUSED = 5
+
+/**
+ * True for the answer Unbound gives a name a block or a list stops: an
+ * `always_nxdomain` local zone answers NXDOMAIN with the AA flag and no record
+ * at all. A real "not found" from the internet has no AA flag and carries the
+ * zone's SOA; Unbound's built-in zones (`.invalid`, `.onion`, private reverse
+ * zones) carry a SOA too. Only reads the header, never the name.
+ */
+export function isBlockedAnswer(message: Uint8Array): boolean {
+  if (message.length < DNS_HEADER_LENGTH) return false
+  const isResponse = (message[2]! & 0x80) !== 0
+  const authoritative = (message[2]! & 0x04) !== 0
+  const rcode = message[3]! & 0x0f
+  const records = (message[6]! << 8 | message[7]!) + (message[8]! << 8 | message[9]!)
+  return isResponse && authoritative && rcode === RCODE_NXDOMAIN && records === 0
+}
 
 /**
  * An error answer to the query (REFUSED, SERVFAIL): same ID and question,
