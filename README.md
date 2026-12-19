@@ -56,6 +56,19 @@ The app manages Unbound through its control socket (the `unbound-control` protoc
 
 ## Install
 
+Pick where it runs:
+
+| | Public mode | LAN mode |
+| --- | --- | --- |
+| Where | A VPS | A machine at home that stays on: mini PC, NAS, Raspberry Pi |
+| What your devices use | Their own encrypted address (DNS over HTTPS), at home and away | Plain DNS on port 53, at home only |
+| You need | A domain name pointing at the server, ports 80 and 443 open | A fixed local IP address, port 53 free on that machine |
+| Dashboard | `https://<your domain>` | `http://<machine IP>:3000` |
+
+Both need Docker (the installer adds it), 1 GB of RAM and 4 GB of free disk. 2 GB of RAM is more comfortable:
+see [Memory and CPU](#memory-and-cpu). To look around first without touching your network, run it on your own
+computer: see [Development](#development).
+
 On a fresh Debian or Ubuntu server, as root:
 
 ```sh
@@ -92,6 +105,40 @@ docker compose up -d --build
 
 `init.sh` prints the setup link. Security checks, on Debian or Ubuntu: `sudo scripts/harden-host.sh`.
 </details>
+
+## Run it at home (LAN mode)
+
+One machine on your home network answers DNS for every device on it: no domain name, no VPS.
+
+1. Give the machine a fixed local IP address (a DHCP reservation in your router), for example `192.168.1.20`.
+2. Install with `sudo bash install.sh --mode lan`, or by hand with `scripts/init.sh lan` (above).
+3. Open the setup link it prints, `http://192.168.1.20:3000/setup#code=…`, and choose how you sign in.
+4. Check that it answers, from another machine: `dig @192.168.1.20 example.org`.
+5. In your router's DHCP settings, enter that address as the DNS server, then reconnect your devices.
+   To try it on one device first, set the DNS server in that device's network settings instead.
+
+What to know:
+
+- **Blocklists, blocked domains and local names work the same.** They are applied in Unbound, so plain DNS gets them too.
+- **No encrypted DNS.** Per-device addresses, the Apple profile, DNS over TLS and the public resolver need public mode
+  with a domain name. Away from home, your devices use the DNS of the network they are on.
+- **The dashboard is plain HTTP**, on port 3000, for your local network only. Do not forward that port from your router.
+- **Never forward port 53 from your router.** Unbound answers private addresses only (`10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16`), and an open resolver is a tool for DDoS amplification.
+- **Port 53 must be free.** On Ubuntu, systemd-resolved holds it: the installer offers to turn its listener off.
+- **The machine is your network's DNS.** When it is off, names stop resolving at home until it is back.
+
+### Memory and CPU
+
+- **1 GB of RAM** is the minimum: the first build needs it. The installer warns below 900 MB.
+- **Unbound's cache** is set to about 330 MB and can use up to twice that when full. On a 1 GB machine, lower
+  `msg-cache-size` and `rrset-cache-size` in `docker/unbound/unbound.conf`.
+- **Blocklists** take the most: lists of 1.3 million domains use about 750 MB in the app. The app container is
+  capped at 2 GB (`OWNROOT_APP_MEMORY` in `.env`).
+- **CPU:** Unbound runs 2 threads. Set `num-threads` in the same file to the number of cores of the machine.
+
+After a change to `unbound.conf`, run `docker compose up -d --build`. `scripts/update.sh` stops when files are
+changed: run `git stash` before an update and `git stash pop` after it.
 
 ## Set up a device (public mode)
 
@@ -184,7 +231,8 @@ curl -H "Authorization: Bearer $NUXT_API_KEY" https://dns.example.com/api/overvi
 
 ## Development
 
-Runs the Nuxt dev server with hot reload next to a real Unbound, both in Docker.
+Runs the Nuxt dev server with hot reload next to a real Unbound, both in Docker. It is also the way to try
+ownroot on your own computer: both ports listen on `127.0.0.1` only, and your system's DNS is not changed.
 
 ```sh
 scripts/init.sh dev
