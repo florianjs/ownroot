@@ -90,6 +90,28 @@ describe('Store', () => {
     expect(state.blocked).toEqual(['a.test'])
   })
 
+  it('moves saved catalogue lists to the new source without losing domains or changing custom lists', async () => {
+    const store = new Store(filePath)
+    const old = 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/'
+    const list = await store.addSubscription({ catalogId: 'hagezi-light', name: 'Light', url: old + 'light.txt' })
+    const custom = await store.addSubscription({ catalogId: null, name: 'Custom', url: old + 'pro.txt' })
+    const updatedAt = '2026-12-30T00:00:00.000Z'
+    await store.updateSubscription(list.id, {
+      domainCount: 123, updatedAt, checkedAt: updatedAt, etag: '"old"', lastModified: updatedAt, error: '404',
+    })
+
+    const reopened = new Store(filePath)
+    const { subscriptions } = await reopened.read()
+    expect(subscriptions[0]).toMatchObject({
+      id: list.id, url: 'https://hagezi-mirror.dnsbunker.org/adblock/light.txt',
+      domainCount: 123, updatedAt, checkedAt: null, etag: null, lastModified: null, error: null,
+    })
+    expect(subscriptions[1]).toEqual(custom)
+    expect(JSON.parse(await readFile(filePath, 'utf8')).subscriptions).toEqual(subscriptions)
+    await reopened.updateSubscription(list.id, { etag: '"new"' })
+    expect((await new Store(filePath).read()).subscriptions[0]?.etag).toBe('"new"')
+  })
+
   it('adds, updates and removes subscriptions, one per URL', async () => {
     const store = new Store(filePath)
     const input = { catalogId: null, name: 'Mine', url: 'https://lists.example/ads.txt' }

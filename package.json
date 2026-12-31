@@ -1,6 +1,6 @@
 {
   "name": "ownroot",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "description": "Your own recursive DNS resolver, with a dashboard. Self-hosted on a VPS or a NAS.",
@@ -38,7 +38,10 @@
     "vue-tsc": "^3.4.4"
   },
   "overrides": {
-    "tar": "^8.1.9",
+    "tar": "^8.2.3",
+    "@vercel/nft": {
+      "glob": "^15.0.20"
+    },
     "readdir-glob": {
       "minimatch": "^11.0.13"
     }

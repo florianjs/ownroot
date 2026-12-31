@@ -20,7 +20,7 @@ export const BLOCKLIST_CATALOG: readonly CatalogEntry[] = [
     name: 'HaGeZi Light',
     description: 'Ads, trackers and known bad sites. Almost never breaks a website.',
     strictness: 'light',
-    url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/light.txt',
+    url: 'https://hagezi-mirror.dnsbunker.org/adblock/light.txt',
     approxDomains: 90_000,
   },
   {
@@ -28,7 +28,7 @@ export const BLOCKLIST_CATALOG: readonly CatalogEntry[] = [
     name: 'HaGeZi Normal',
     description: 'A good default: ads, trackers, telemetry, phishing and malware.',
     strictness: 'balanced',
-    url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/multi.txt',
+    url: 'https://hagezi-mirror.dnsbunker.org/adblock/multi.txt',
     approxDomains: 170_000,
   },
   {
@@ -36,7 +36,7 @@ export const BLOCKLIST_CATALOG: readonly CatalogEntry[] = [
     name: 'HaGeZi Pro',
     description: 'Stricter than Normal. Some sites or apps may need an allowlist entry.',
     strictness: 'strict',
-    url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt',
+    url: 'https://hagezi-mirror.dnsbunker.org/adblock/pro.txt',
     approxDomains: 240_000,
   },
   {
@@ -44,7 +44,7 @@ export const BLOCKLIST_CATALOG: readonly CatalogEntry[] = [
     name: 'HaGeZi Pro++',
     description: 'Most aggressive HaGeZi list. Expect to allowlist a few domains.',
     strictness: 'strict',
-    url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.plus.txt',
+    url: 'https://hagezi-mirror.dnsbunker.org/adblock/pro.plus.txt',
     approxDomains: 250_000,
   },
   {
@@ -52,7 +52,7 @@ export const BLOCKLIST_CATALOG: readonly CatalogEntry[] = [
     name: 'HaGeZi Threat Intelligence',
     description: 'Malware, phishing, scams and crypto mining. No ads. Works well next to an ad list.',
     strictness: 'balanced',
-    url: 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt',
+    url: 'https://hagezi-mirror.dnsbunker.org/adblock/tif.txt',
     approxDomains: 850_000,
   },
   {

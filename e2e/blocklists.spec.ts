@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { addDevice, removeDevice } from './helpers/devices'
 import { resolve } from './helpers/doh'
 
-// Downloads a real list from GitHub: needs internet access, like the app itself.
+// Downloads a real list from HaGeZi: needs internet access, like the app itself.
 test('blocklists: use a list, allow one of its domains, stop using it', async ({ page }) => {
   test.setTimeout(90_000)
   const list = 'HaGeZi Light'

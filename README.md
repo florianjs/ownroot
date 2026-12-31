@@ -260,7 +260,7 @@ npm run check   # all three
 
 ## Acknowledgments
 
-- [HaGeZi DNS blocklists](https://github.com/hagezi/dns-blocklists): several of the blocklists offered in the dashboard.
+- [HaGeZi DNS blocklists](https://hagezi-mirror.dnsbunker.org/): several of the blocklists offered in the dashboard.
 
 ## License
 
