@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { RecordType } from './validation'
+import { findCatalogEntry } from './blocklist-catalog'
 import { createDotLabel } from './dot'
 
 export interface Device {
@@ -92,7 +93,20 @@ export class Store {
     // Devices added before DNS over TLS get their label once, saved right away so it never changes.
     const unlabeled = state.devices.filter(device => !device.dotLabel)
     for (const device of unlabeled) device.dotLabel = createDotLabel()
-    if (unlabeled.length > 0) await this.save(state)
+    // Built-in lists follow the catalogue. Keep the last good copy until the new source responds.
+    let changed = unlabeled.length > 0
+    for (const list of state.subscriptions) {
+      if (!list.catalogId) continue
+      const entry = findCatalogEntry(list.catalogId)
+      if (!entry || entry.url === list.url) continue
+      list.url = entry.url
+      list.etag = null
+      list.lastModified = null
+      list.checkedAt = null
+      list.error = null
+      changed = true
+    }
+    if (changed) await this.save(state)
     return state
   }
 
