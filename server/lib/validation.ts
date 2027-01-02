@@ -21,8 +21,16 @@ const MAX_LIST_NAME_LENGTH = 60
 export function normalizeDomain(input: string): string | null {
   let value = input.trim().toLowerCase()
   value = value.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '')
-  value = value.replace(/^\*\./, '').replace(/\.$/, '')
+  return validHostname(value.replace(/^\*\./, '').replace(/\.$/, ''))
+}
 
+/** Require a full name. A wildcard or a top-level domain could clear a much wider scope than intended. */
+export function normalizeCacheDomain(input: string): string | null {
+  const value = input.trim().toLowerCase().replace(/\.$/, '')
+  return value.includes('.') ? validHostname(value) : null
+}
+
+function validHostname(value: string): string | null {
   if (value.length === 0 || value.length > MAX_DOMAIN_LENGTH) return null
   const labels = value.split('.')
   if (!labels.every(label => LABEL.test(label))) return null

@@ -9,7 +9,9 @@ const loading = ref(false)
 const confirming = ref(false)
 const flushing = ref(false)
 const flushError = ref('')
-const flushed = ref(false)
+const flushMessage = ref('')
+const domain = ref('')
+const includeSubdomains = ref(false)
 let feedbackTimer: ReturnType<typeof setTimeout> | undefined
 const summary = computed(() => overview.value?.resolver.reachable ? overview.value.resolver.summary : null)
 
@@ -51,15 +53,28 @@ async function load() {
   }
 }
 
-async function flushCache() {
+async function flushCache(scope: 'domain' | 'all') {
+  if (flushing.value) return
   flushing.value = true
   flushError.value = ''
+  flushMessage.value = ''
+  clearTimeout(feedbackTimer)
   try {
-    await api('/api/cache/flush', { method: 'POST' })
-    confirming.value = false
-    flushed.value = true
-    clearTimeout(feedbackTimer)
-    feedbackTimer = setTimeout(() => (flushed.value = false), 4000)
+    if (scope === 'domain') {
+      const result = await api<{ domain: string, includeSubdomains: boolean }>('/api/cache/flush-domain', {
+        method: 'POST',
+        body: { domain: domain.value, includeSubdomains: includeSubdomains.value },
+      })
+      flushMessage.value = `Cache cleared for ${result.domain}${result.includeSubdomains ? ' and its subdomains' : ''}`
+    }
+    else {
+      await api('/api/cache/flush', { method: 'POST' })
+      confirming.value = false
+      flushMessage.value = 'Cache emptied'
+    }
+    domain.value = ''
+    includeSubdomains.value = false
+    feedbackTimer = setTimeout(() => (flushMessage.value = ''), 4000)
     await load()
   }
   catch (failure) {
@@ -216,13 +231,41 @@ onBeforeUnmount(() => {
                 {{ formatCount(summary.cachedMessages) }} cached answers
               </p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-              <span v-if="flushed" role="status" class="text-sm font-medium text-ok">Cache emptied</span>
-              <button type="button" class="button button-quiet" @click="confirming = true; flushed = false">
-                Empty cache
+            <button type="button" class="button button-quiet" :disabled="flushing" @click="confirming = true; flushError = ''; flushMessage = ''">
+              Empty entire cache
+            </button>
+          </div>
+          <form class="mt-5" @submit.prevent="flushCache('domain')">
+            <label class="field-label" for="cache-domain">Domain</label>
+            <div class="flex flex-col gap-3 md:flex-row md:gap-5">
+              <input
+                id="cache-domain"
+                v-model="domain"
+                class="field font-mono"
+                placeholder="example.com"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+                :readonly="flushing"
+                :aria-invalid="!!flushError && !confirming"
+                @input="flushError = ''; flushMessage = ''"
+              >
+              <label class="flex shrink-0 items-center gap-2 text-sm font-medium">
+                <input v-model="includeSubdomains" type="checkbox" class="size-4 accent-cobalt" :disabled="flushing">
+                Include subdomains
+              </label>
+              <button type="submit" class="button button-primary" :disabled="flushing">
+                {{ flushing && !confirming ? 'Clearing…' : 'Clear domain cache' }}
               </button>
             </div>
-          </div>
+            <p v-if="flushError && !confirming" role="alert" class="feedback">
+              {{ flushError }}
+            </p>
+            <p v-if="flushMessage" role="status" class="mt-3 text-sm font-medium wrap-anywhere text-ok">
+              {{ flushMessage }}
+            </p>
+          </form>
           <details class="mt-4 border-t border-line pt-3">
             <summary class="disclosure min-h-9 justify-between text-slate hover:text-cobalt">
               Cache details <AppIcon name="chevron" />
@@ -267,10 +310,10 @@ docker compose logs unbound</code></pre>
     <ConfirmAction
       v-if="confirming"
       title="Empty the resolver cache?"
-      label="Empty cache"
+      label="Empty entire cache"
       :pending="flushing"
       :error="flushError"
-      @confirm="flushCache"
+      @confirm="flushCache('all')"
       @dismiss="confirming = false; flushError = ''"
     >
       This clears cached answers for all devices. The next lookup for each site may take longer.
