@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeAddress, normalizeDeviceName, normalizeDomain, normalizeListName } from '../server/lib/validation'
+import { normalizeAddress, normalizeCacheDomain, normalizeDeviceName, normalizeDomain, normalizeListName } from '../server/lib/validation'
 
 describe('normalizeDomain', () => {
   it('normalizes case, trailing dot, wildcards and pasted URLs', () => {
@@ -17,6 +17,19 @@ describe('normalizeDomain', () => {
 
   it('rejects names longer than 253 characters', () => {
     expect(normalizeDomain(Array(64).fill('abc').join('.'))).toBeNull()
+  })
+})
+
+describe('normalizeCacheDomain', () => {
+  it('keeps the full name and normalizes case and the final dot', () => {
+    expect(normalizeCacheDomain(' WWW.Example.COM. ')).toBe('www.example.com')
+    expect(normalizeCacheDomain('_dmarc.example.com')).toBe('_dmarc.example.com')
+  })
+
+  it('refuses broad targets, malformed names and extra commands', () => {
+    for (const input of ['', ' ', '.', 'com.', '*.example.com', 'https://example.com', 'a..b', 'example.com\nflush_zone .', 'a.com b.com', 'x'.repeat(64) + '.com']) {
+      expect(normalizeCacheDomain(input), input).toBeNull()
+    }
   })
 })
 

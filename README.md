@@ -19,6 +19,7 @@ A public resolver (1.1.1.1, 8.8.8.8, 9.9.9.9) is a third party that sees every n
 - **No query log.** Not in Unbound, not in the dashboard, not in the reverse proxy. The dashboard shows counters only.
 - **Encrypted DNS per device.** Each device gets its own secret DNS over HTTPS address, and a one-tap profile for iPhone, iPad and Mac. Remove a device and its address stops working.
 - **Rules applied live.** Block domains and name the machines on your network from the dashboard. No restart.
+- **Clear one domain.** In Overview, enter a name under Resolver cache to clear common cached answers for all devices. Select **Include subdomains** to expire all record types for that name and its subdomains.
 - **Ad and tracker blocking.** Pick public lists (HaGeZi, OISD, StevenBlack, AdGuard) or add your own; they update every day. An allowlist fixes what a list breaks.
 - **Stats without logs.** Charts of queries, cache hits, lookup time and failures over 30 days, from counters only.
 - **Your sign-in.** A setup wizard on first start: admin password, GitHub, or both.
